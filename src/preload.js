@@ -1,0 +1,54 @@
+'use strict';
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+const on = (channel) => (cb) => {
+  const h = (_e, data) => cb(data);
+  ipcRenderer.on(channel, h);
+  return () => ipcRenderer.removeListener(channel, h);
+};
+
+contextBridge.exposeInMainWorld('hx', {
+  win: {
+    minimize: () => ipcRenderer.invoke('win:minimize'),
+    toggleMaximize: () => ipcRenderer.invoke('win:toggleMaximize'),
+    close: () => ipcRenderer.invoke('win:close'),
+    onState: on('win:state')
+  },
+  weather: () => ipcRenderer.invoke('weather:get'),
+  ip: () => ipcRenderer.invoke('ip:get'),
+  rss: {
+    get: (force) => ipcRenderer.invoke('rss:get', !!force),
+    editFeeds: () => ipcRenderer.invoke('rss:editFeeds'),
+    onUpdate: on('rss:update'),
+    onStatus: on('rss:status')
+  },
+  notes: {
+    list: () => ipcRenderer.invoke('notes:list'),
+    save: (id, body) => ipcRenderer.invoke('notes:save', id, body),
+    create: () => ipcRenderer.invoke('notes:create'),
+    remove: (id) => ipcRenderer.invoke('notes:delete', id),
+    openDir: () => ipcRenderer.invoke('notes:openDir')
+  },
+  speed: {
+    start: () => ipcRenderer.invoke('speed:start'),
+    cancel: () => ipcRenderer.invoke('speed:cancel'),
+    onProgress: on('speed:progress'),
+    onTrigger: on('speed:trigger')
+  },
+  sys: { onStats: on('sys:stats') },
+  launcher: {
+    list: () => ipcRenderer.invoke('launcher:list'),
+    launch: (id) => ipcRenderer.invoke('launcher:launch', id),
+    save: (item) => ipcRenderer.invoke('launcher:save', item),
+    pick: () => ipcRenderer.invoke('launcher:pick'),
+    menu: (id) => ipcRenderer.invoke('launcher:menu', id),
+    pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } }
+  },
+  zoom: { set: (z) => ipcRenderer.invoke('zoom:set', z), onChanged: on('zoom:changed') },
+  openExternal: (url) => ipcRenderer.invoke('open:external', url),
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    set: (patch) => ipcRenderer.invoke('settings:set', patch),
+    onChanged: on('settings:changed')
+  }
+});

@@ -1,0 +1,56 @@
+{
+  "name": "h3xde5k",
+  "productName": "H3XDE5K",
+  "version": "1.1.0",
+  "description": "H3XDE5K // niezbędnik — notatki Markdown, pogoda, RSS, IP, speedtest i skróty do programów",
+  "main": "src/main.js",
+  "author": "H3XDE5K",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build:editor": "esbuild build/editor-entry.js --bundle --minify --format=iife --target=chrome120 --outfile=src/renderer/vendor/toastui-all.js",
+    "dist": "electron-builder --win portable nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "pl.h3xde5k.app",
+    "productName": "H3XDE5K",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "H3XDE5K-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "H3XDE5K-${version}-setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "H3XDE5K"
+    },
+    "afterPack": "build/afterPack.js",
+    "publish": null
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.7"
+  },
+  "devDependencies": {
+    "@fontsource/chakra-petch": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@toast-ui/editor": "^3.2.2",
+    "dompurify": "^3.5.0",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.2",
+    "marked": "^15.0.12",
+    "resedit": "^2.0.3"
+  }
+}

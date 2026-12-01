@@ -1,0 +1,31 @@
+{
+  "_info": "Lista kanałów RSS. Kategorie: PL, WORLD, TECH, SPACE, CYBER. Edytuj, zapisz i kliknij odśwież w aplikacji.",
+  "refreshMinutes": 5,
+  "feeds": [
+    { "cat": "PL", "name": "TVN24", "url": "https://tvn24.pl/najnowsze.xml" },
+    { "cat": "PL", "name": "Polsat News", "url": "https://www.polsatnews.pl/rss/wszystkie.xml" },
+    { "cat": "PL", "name": "RMF24", "url": "https://www.rmf24.pl/fakty/feed" },
+    { "cat": "PL", "name": "Bankier", "url": "https://www.bankier.pl/rss/wiadomosci.xml" },
+
+    { "cat": "WORLD", "name": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { "cat": "WORLD", "name": "The Guardian", "url": "https://www.theguardian.com/world/rss" },
+    { "cat": "WORLD", "name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml" },
+    { "cat": "WORLD", "name": "DW", "url": "https://rss.dw.com/rdf/rss-en-all" },
+
+    { "cat": "TECH", "name": "Ars Technica", "url": "https://feeds.arstechnica.com/arstechnica/index" },
+    { "cat": "TECH", "name": "The Verge", "url": "https://www.theverge.com/rss/index.xml" },
+    { "cat": "TECH", "name": "Hacker News", "url": "https://hnrss.org/frontpage" },
+    { "cat": "TECH", "name": "Spider's Web", "url": "https://spidersweb.pl/feed" },
+
+    { "cat": "SPACE", "name": "Space.com", "url": "https://www.space.com/feeds/all" },
+    { "cat": "SPACE", "name": "NASA", "url": "https://www.nasa.gov/news-release/feed/" },
+    { "cat": "SPACE", "name": "ESA", "url": "https://www.esa.int/rssfeed/Our_Activities/Space_News" },
+    { "cat": "SPACE", "name": "Kosmonauta.net", "url": "https://kosmonauta.net/feed/" },
+
+    { "cat": "CYBER", "name": "Niebezpiecznik", "url": "https://niebezpiecznik.pl/feed/" },
+    { "cat": "CYBER", "name": "Sekurak", "url": "https://sekurak.pl/feed/" },
+    { "cat": "CYBER", "name": "BleepingComputer", "url": "https://www.bleepingcomputer.com/feed/" },
+    { "cat": "CYBER", "name": "The Hacker News", "url": "https://feeds.feedburner.com/TheHackersNews" },
+    { "cat": "CYBER", "name": "Krebs on Security", "url": "https://krebsonsecurity.com/feed/" }
+  ]
+}

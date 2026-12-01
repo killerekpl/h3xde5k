@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pl" data-theme="matrix">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>H3XDE5K</title>
+<link rel="stylesheet" href="vendor/toastui-editor.css">
+<link rel="stylesheet" href="vendor/toastui-editor-dark.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app scan">
+
+  <!-- title bar -->
+  <header class="titlebar">
+    <div class="tb-left">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="c-acc"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      <span class="brand">H3XDE5K</span>
+      <span class="muted small" id="tb-sub">// niezbędnik</span>
+    </div>
+    <div class="tb-btns">
+      <button type="button" class="tb-btn" id="btn-min" aria-label="Minimalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button type="button" class="tb-btn" id="btn-max" aria-label="Maksymalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button type="button" class="tb-btn tb-close" id="btn-close" aria-label="Zamknij do zasobnika"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1 L11 11 M11 1 L1 11" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    </div>
+  </header>
+
+  <!-- status strip -->
+  <div class="status">
+    <span class="pill" id="st-online">ONLINE</span>
+    <span class="hide-s">HOST <b id="st-host" class="c-text">—</b></span>
+    <span>IP <b id="st-ip" class="c-acc2">—</b></span>
+    <span>PING <b id="st-ping" class="c-acc">—</b></span>
+    <span>CPU <b id="st-cpu" class="c-text">—</b></span>
+    <span>RAM <b id="st-ram" class="c-text">—</b></span>
+    <span class="hide-s">RSS <b id="st-rss" class="c-text">—</b></span>
+    <span class="grow"></span>
+    <button type="button" class="linkbtn" id="st-autostart" title="Uruchamianie razem z Windows">AUTOSTART: —</button>
+    <div class="theme-wrap">
+      <button type="button" class="linkbtn" id="st-theme" aria-haspopup="true" aria-expanded="false">MOTYW: <b id="st-theme-name">MATRIX</b> ▾</button>
+      <div class="popover" id="theme-pop" hidden>
+        <div class="pop-title">// motyw kolorystyczny</div>
+        <div class="swatches" id="theme-list"></div>
+        <div class="pop-title">// skala interfejsu</div>
+        <div class="zoom-row">
+          <button type="button" class="btn-ghost" id="zoom-out" aria-label="Pomniejsz">−</button>
+          <span id="zoom-val">100%</span>
+          <button type="button" class="btn-ghost" id="zoom-in" aria-label="Powiększ">+</button>
+          <button type="button" class="btn-ghost" id="zoom-reset">100%</button>
+        </div>
+        <div class="muted small">Ctrl + kółko myszy · Ctrl + / − / 0</div>
+      </div>
+    </div>
+    <span id="st-date" class="hide-s">—</span>
+    <span id="st-time" class="clock">--:--:--</span>
+  </div>
+
+  <!-- launcher bar -->
+  <nav class="launcher" id="launcher" aria-label="Skróty do programów">
+    <span class="ln-label">[SKRÓTY]</span>
+    <div class="ln-list scroll-x" id="ln-list"></div>
+    <button type="button" class="ln-add" id="ln-add" title="Dodaj skrót (możesz też przeciągnąć tu plik .exe / .lnk)">+ DODAJ</button>
+  </nav>
+
+  <main class="grid">
+    <!-- COL 1 -->
+    <div class="col scroll">
+      <section class="panel" id="weather">
+        <div class="ph">
+          <span class="ph-title">[01] POGODA</span>
+          <span class="ph-meta">
+            <span id="w-loc" class="trunc">—</span>
+            <button type="button" class="icon-btn" id="w-refresh" aria-label="Odśwież pogodę"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><polyline points="21 3 21 9 15 9"/></svg></button>
+          </span>
+        </div>
+        <div class="w-now">
+          <div id="w-icon" class="w-icon"></div>
+          <div class="w-temp"><span id="w-temp">--</span><span class="w-unit">°C</span></div>
+          <div class="w-desc"><span id="w-desc" class="muted2">ładowanie…</span><span id="w-feel" class="muted small"></span></div>
+        </div>
+        <div class="kv3" id="w-details"></div>
+        <div class="hours" id="w-hours"></div>
+        <div class="days" id="w-days"></div>
+      </section>
+
+      <section class="panel" id="network">
+        <div class="ph">
+          <span class="ph-title">[02] SIEĆ</span>
+          <span class="ph-meta">
+            <span id="n-iface" class="trunc">—</span>
+            <button type="button" class="icon-btn" id="n-refresh" aria-label="Odśwież adresy IP"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><polyline points="21 3 21 9 15 9"/></svg></button>
+          </span>
+        </div>
+        <div class="ip-row">
+          <div class="ip-col"><span class="muted small">publiczne IPv4</span><span class="ip" id="n-ip">…</span></div>
+          <button type="button" class="btn-ghost" id="n-copy">KOPIUJ</button>
+        </div>
+        <div class="kv" id="n-details"></div>
+        <div class="speed">
+          <div class="sp-grid">
+            <div class="sp-m"><span class="muted small">PING ms</span><b id="sp-ping">--</b><div class="bar"><div id="sp-b-ping" class="b-acc"></div></div></div>
+            <div class="sp-m"><span class="muted small">↓ Mb/s</span><b id="sp-down">--</b><div class="bar"><div id="sp-b-down" class="b-acc2"></div></div></div>
+            <div class="sp-m"><span class="muted small">↑ Mb/s</span><b id="sp-up">--</b><div class="bar"><div id="sp-b-up" class="b-warn"></div></div></div>
+          </div>
+          <button type="button" class="btn-primary" id="sp-btn">▶ SPEEDTEST</button>
+          <span class="muted small trunc" id="sp-note">&gt; serwer: Cloudflare (najbliższy)</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- COL 2: RSS -->
+    <section class="panel" id="rss">
+      <div class="ph">
+        <span class="ph-title">[03] RSS</span>
+        <span class="ph-meta">
+          <span id="r-sync" class="trunc">—</span>
+          <button type="button" class="icon-btn" id="r-edit" aria-label="Edytuj listę kanałów" title="Edytuj listę kanałów (feeds.json)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+          <button type="button" class="icon-btn" id="r-refresh" aria-label="Odśwież kanały"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><polyline points="21 3 21 9 15 9"/></svg></button>
+        </span>
+      </div>
+      <div class="cats" id="r-cats"></div>
+      <div class="feed scroll" id="r-feed"><div class="empty">pobieranie kanałów…</div></div>
+      <div class="pf"><span id="r-count" class="trunc">—</span><span id="r-errors" class="trunc"></span></div>
+    </section>
+
+    <!-- COL 3: notes list -->
+    <section class="panel" id="notes">
+      <div class="ph">
+        <span class="ph-title">[04] NOTATKI</span>
+        <span class="ph-meta">
+          <button type="button" class="icon-btn" id="nt-dir" aria-label="Otwórz folder notatek" title="Otwórz folder notatek"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+          <button type="button" class="icon-btn solid" id="nt-new" aria-label="Nowa notatka (Ctrl+N)" title="Nowa notatka (Ctrl+N)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </span>
+      </div>
+      <div class="search">
+        <label class="search-box"><span class="c-acc">&gt;</span><span class="sr">Szukaj notatek</span><input type="text" id="nt-q" placeholder="grep..." spellcheck="false"></label>
+      </div>
+      <div class="note-list scroll" id="nt-list"></div>
+      <div class="pf"><span id="nt-count">—</span></div>
+    </section>
+
+    <!-- COL 4: editor -->
+    <section class="panel" id="editor">
+      <div class="ph">
+        <span class="ph-title">[05] EDYTOR</span>
+        <span class="ph-meta">
+          <span class="seg" role="group" aria-label="Tryb edytora">
+            <button type="button" class="tab" id="ed-wys" title="Edycja z formatowaniem (jak w Wordzie)">WYSIWYG</button>
+            <button type="button" class="tab" id="ed-md" title="Surowy Markdown z podglądem">MARKDOWN</button>
+          </span>
+          <button type="button" class="icon-btn" id="ed-fs-down" aria-label="Mniejsza czcionka edytora" title="Mniejsza czcionka">A−</button>
+          <button type="button" class="icon-btn" id="ed-fs-up" aria-label="Większa czcionka edytora" title="Większa czcionka">A+</button>
+          <button type="button" class="icon-btn" id="ed-del" aria-label="Usuń notatkę (do kosza)" title="Usuń notatkę (do kosza)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+        </span>
+      </div>
+      <div class="ed-host" id="ed-host"></div>
+      <div class="pf"><span class="trunc" id="ed-file">—</span><span id="ed-stats">—</span><span class="c-acc" id="ed-save">—</span></div>
+    </section>
+  </main>
+
+  <footer class="cmd">
+    <span class="c-acc" id="cmd-user">user@h3xde5k</span><span class="muted">:</span><span class="c-acc2">~</span><span class="muted">$</span>
+    <span id="cmd-line" class="c-text trunc">h3xde5k --start</span><span class="cursor"></span>
+    <span class="grow"></span>
+    <span class="muted hide-s">Alt+1..9 skróty · F5 odśwież · Ctrl+T speedtest · Ctrl+N notatka</span>
+  </footer>
+
+  <!-- launcher edit dialog -->
+  <div class="modal-bg" id="ln-modal" hidden>
+    <form class="modal" id="ln-form" autocomplete="off">
+      <div class="ph"><span class="ph-title" id="ln-modal-title">// NOWY SKRÓT</span></div>
+      <div class="modal-body">
+        <label class="field"><span>Nazwa</span><input type="text" id="ln-name" maxlength="40" required placeholder="np. VMware"></label>
+        <label class="field"><span>Program, skrót .lnk, folder lub adres https://</span>
+          <span class="field-row"><input type="text" id="ln-path" required placeholder="C:\Program Files\..."><button type="button" class="btn-ghost" id="ln-browse">WYBIERZ…</button></span>
+        </label>
+        <label class="field"><span>Argumenty (opcjonalnie)</span><input type="text" id="ln-args" placeholder="np. -ssh root@192.168.1.10"></label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-ghost" id="ln-cancel">ANULUJ</button>
+        <button type="submit" class="btn-primary sm">ZAPISZ</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="vendor/toastui-all.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
