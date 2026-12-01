@@ -17,6 +17,9 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
 - **Skróty do programów.** Pasek u góry: VMware, MobaXterm, PowerShell, cokolwiek chcesz. `+ DODAJ` albo przeciągnij plik `.exe` / `.lnk` na pasek. Prawy klik pozwala edytować, przesunąć albo usunąć skrót. `Alt+1…9` uruchamia skrót z klawiatury.
 - **Notatki z formatowaniem.** Tryb **WYSIWYG** pokazuje pogrubienie, nagłówki, linie, listy, checkboxy, tabele, cytaty i kod tak, jak będą wyglądać. Tryb **MARKDOWN** pokazuje surowy tekst. `A− / A+` zmienia rozmiar czcionki. Notatki to zwykłe pliki `.md` w `Dokumenty\H3XDE5K\notes`.
 - **Pogoda dla Wrocławia** z Open-Meteo: stan bieżący, kolejne godziny i prognoza na 7 dni.
+- **Ostrzeżenia IMGW** dla Dolnego Śląska (burze, oblodzenie, wichury…): pasek w panelu pogody w kolorze stopnia, szczegóły po kliknięciu, powiadomienie Windows przy nowym ostrzeżeniu dla Wrocławia.
+- **Kursy walut i krypto** w dolnym pasku: EUR, USD, CHF, GBP (średnie NBP) oraz BTC i ETH w złotych (CoinGecko), ze zmianą procentową.
+- **Globalny skrót „Quake”** (domyślnie `` Ctrl+` ``): wysuwa H3XDE5K z góry ekranu nad wszystkimi oknami, drugie naciśnięcie chowa. Skrót, wysokość i chowanie po kliknięciu obok ustawisz w menu MOTYW.
 - **RSS** z kategoriami Polska, Świat, Tech, Kosmos i Cyber. Odświeża się co 5 minut.
 - **Sieć:** publiczne i lokalne IP, dostawca internetu oraz **speedtest** przez Cloudflare.
 - **Motywy kolorystyczne:** MATRIX, BLOOD, ICE, AMBER, NEON, CYBER i MONO. Zmiana skali interfejsu: `Ctrl + / − / 0` albo Ctrl + kółko myszy.

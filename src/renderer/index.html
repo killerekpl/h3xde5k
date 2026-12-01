@@ -54,6 +54,15 @@
           <button type="button" class="btn-ghost" id="zoom-reset">100%</button>
         </div>
         <div class="muted small">Ctrl + kółko myszy · Ctrl + / − / 0</div>
+        <div class="pop-title">// globalny skrót „Quake” (wysuwane okno)</div>
+        <label class="check"><input type="checkbox" id="qk-on"> włączony</label>
+        <div class="zoom-row">
+          <button type="button" class="btn-ghost qk-key" id="qk-key" title="Kliknij i naciśnij nową kombinację">Ctrl+`</button>
+          <label class="sr" for="qk-h">Wysokość</label>
+          <select id="qk-h" class="qk-sel"><option value="0.4">40%</option><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.8">80%</option><option value="1">100%</option></select>
+        </div>
+        <label class="check"><input type="checkbox" id="qk-blur"> chowaj po kliknięciu poza oknem</label>
+        <div class="err small" id="qk-err" hidden></div>
       </div>
     </div>
     <span id="st-date" class="hide-s">—</span>
@@ -84,6 +93,7 @@
           <div class="w-temp"><span id="w-temp">--</span><span class="w-unit">°C</span></div>
           <div class="w-desc"><span id="w-desc" class="muted2">ładowanie…</span><span id="w-feel" class="muted small"></span></div>
         </div>
+        <button type="button" class="w-alert" id="w-alert" hidden></button>
         <div class="kv3" id="w-details"></div>
         <div class="hours" id="w-hours"></div>
         <div class="days" id="w-days"></div>
@@ -238,7 +248,7 @@
     <span class="c-acc" id="cmd-user">user@h3xde5k</span><span class="muted">:</span><span class="c-acc2">~</span><span class="muted">$</span>
     <span id="cmd-line" class="c-text trunc">h3xde5k --start</span><span class="cursor"></span>
     <span class="grow"></span>
-    <span class="muted hide-s">Ctrl+1/2 widok · Alt+1..9 skróty · F5 odśwież · Ctrl+T speedtest · Ctrl+N notatka</span>
+    <span class="rates" id="rates" title="Kursy średnie NBP (tabela A) i krypto (CoinGecko)"></span>
   </footer>
 
   <!-- launcher edit dialog -->
@@ -302,6 +312,15 @@
   </div>
 
 
+  <!-- IMGW warnings -->
+  <div class="modal-bg" id="imgw-modal" hidden>
+    <div class="modal wide" role="dialog" aria-labelledby="imgw-title">
+      <div class="ph"><span class="ph-title" id="imgw-title">// OSTRZEŻENIA IMGW — DOLNY ŚLĄSK</span><span class="ph-meta"><button type="button" class="icon-btn" id="imgw-close" aria-label="Zamknij">✕</button></span></div>
+      <div class="imgw-list scroll" id="imgw-list"></div>
+      <div class="pf"><span id="imgw-meta">—</span><span>źródło: IMGW-PIB, danepubliczne.imgw.pl</span></div>
+    </div>
+  </div>
+
   <!-- generic input dialog -->
   <div class="modal-bg" id="ask-modal" hidden>
     <form class="modal" id="ask-form" autocomplete="off">
@@ -357,5 +376,6 @@
 <script src="app.js"></script>
 <script src="ssh.js"></script>
 <script src="sftp.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

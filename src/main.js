@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Tray, Menu, shell, net, nativeImage, screen, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, shell, net, nativeImage, screen, dialog, globalShortcut } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -22,7 +22,8 @@ const DEFAULT_SETTINGS = {
   bounds: null,
   zoom: null,
   theme: 'matrix',
-  launchers: null
+  launchers: null,
+  quake: { enabled: true, hotkey: 'Control+`', height: 0.6, hideOnBlur: false }
 };
 
 function readJson(file, fallback) {
@@ -98,7 +99,7 @@ function createWindow() {
   });
 
   const rememberBounds = () => {
-    if (!win || win.isMinimized()) return;
+    if (!win || win.isMinimized() || quake.active) return;
     settings.bounds = { ...(win.isMaximized() ? (settings.bounds || {}) : win.getBounds()), maximized: win.isMaximized() };
     saveSettings();
   };
@@ -107,6 +108,7 @@ function createWindow() {
   win.on('maximize', () => send('win:state', { maximized: true }));
   win.on('unmaximize', () => send('win:state', { maximized: false }));
 
+  win.on('blur', () => { if (quake.active && quakeCfg().hideOnBlur && !quake.anim) quakeHide(); });
   win.on('close', (e) => {
     if (!quitting && settings.closeToTray) { e.preventDefault(); win.hide(); }
   });
@@ -116,8 +118,77 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
 
+// ---------------------------------------------------------------- Quake drop-down (global hotkey)
+const quake = { active: false, normal: null, wasMax: false, anim: null };
+function quakeCfg() { return { ...DEFAULT_SETTINGS.quake, ...(settings.quake || {}) }; }
+function animateY(from, to, done) {
+  clearInterval(quake.anim);
+  const b = win.getBounds(); const steps = 8; let i = 0;
+  quake.anim = setInterval(() => {
+    i++;
+    const t = 1 - Math.pow(1 - i / steps, 3);
+    win.setBounds({ ...b, y: Math.round(from + (to - from) * t) });
+    if (i >= steps) { clearInterval(quake.anim); quake.anim = null; done?.(); }
+  }, 12);
+}
+function quakeShow() {
+  const cfg = quakeCfg();
+  const disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const wa = disp.workArea;
+  if (!quake.active) {
+    quake.wasMax = win.isMaximized();
+    quake.normal = win.isVisible() && !win.isMinimized() ? win.getBounds() : (settings.bounds || null);
+    if (quake.wasMax) win.unmaximize();
+  }
+  quake.active = true;
+  const h = Math.round(wa.height * Math.max(0.3, Math.min(1, cfg.height)));
+  if (win.isMinimized()) win.restore();
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setBounds({ x: wa.x, y: wa.y - h, width: wa.width, height: h });
+  win.show(); win.focus();
+  send('quake:state', true);
+  animateY(wa.y - h, wa.y);
+}
+function quakeHide() {
+  const b = win.getBounds();
+  animateY(b.y, b.y - b.height, () => {
+    win.hide();
+    win.setAlwaysOnTop(false);
+    // next normal show restores the regular window
+    if (quake.normal) win.setBounds(quake.normal);
+    if (quake.wasMax) win.maximize();
+    quake.active = false;
+    send('quake:state', false);
+  });
+}
+function quakeToggle() {
+  if (!win) return;
+  if (quake.active && win.isVisible() && win.isFocused()) quakeHide();
+  else if (quake.active && win.isVisible()) win.focus();
+  else quakeShow();
+}
+function registerQuake() {
+  globalShortcut.unregisterAll();
+  const cfg = quakeCfg();
+  if (!cfg.enabled || !cfg.hotkey) return { ok: true, registered: false };
+  try {
+    const ok = globalShortcut.register(cfg.hotkey, quakeToggle);
+    return ok ? { ok: true, registered: true } : { error: 'Skrót jest zajęty przez inny program' };
+  } catch (e) { return { error: 'Nieprawidłowy skrót: ' + e.message }; }
+}
+function leaveQuake() {
+  if (!quake.active) return;
+  clearInterval(quake.anim);
+  win.setAlwaysOnTop(false);
+  if (quake.normal) win.setBounds(quake.normal);
+  if (quake.wasMax) win.maximize();
+  quake.active = false;
+  send('quake:state', false);
+}
+
 function showWindow() {
   if (!win) return;
+  leaveQuake();
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -528,12 +599,15 @@ async function runSpeedtest() {
   }
 }
 
+// ---------------------------------------------------------------- IMGW warnings + rates
+require('./extras')({ fetchWithTimeout });
+
 // ---------------------------------------------------------------- SSH
 const ssh = require('./ssh')({ getWin: () => win, send, userDir: USER_DIR });
 
 // ---------------------------------------------------------------- IPC
 function publicSettings() {
-  return { zoom: currentZoom(), theme: settings.theme, autostart: settings.autostart, startHidden: settings.startHidden, closeToTray: settings.closeToTray, notesDir: settings.notesDir, city: settings.city, packaged: app.isPackaged, version: app.getVersion() };
+  return { quake: quakeCfg(), zoom: currentZoom(), theme: settings.theme, autostart: settings.autostart, startHidden: settings.startHidden, closeToTray: settings.closeToTray, notesDir: settings.notesDir, city: settings.city, packaged: app.isPackaged, version: app.getVersion() };
 }
 
 ipcMain.handle('win:minimize', () => win?.minimize());
@@ -562,8 +636,20 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if ('closeToTray' in patch) settings.closeToTray = !!patch.closeToTray;
   if ('theme' in patch && /^[a-z0-9-]{1,20}$/.test(patch.theme)) settings.theme = patch.theme;
   if ('zoom' in patch) setZoom(Number(patch.zoom) || 1);
+  let quakeResult = null;
+  if (patch.quake && typeof patch.quake === 'object') {
+    const q = patch.quake; const prev = quakeCfg();
+    settings.quake = {
+      enabled: 'enabled' in q ? !!q.enabled : prev.enabled,
+      hotkey: 'hotkey' in q ? String(q.hotkey).slice(0, 60) : prev.hotkey,
+      height: 'height' in q ? Math.max(0.3, Math.min(1, Number(q.height) || 0.6)) : prev.height,
+      hideOnBlur: 'hideOnBlur' in q ? !!q.hideOnBlur : prev.hideOnBlur
+    };
+    quakeResult = registerQuake();
+    if (quakeResult.error) { settings.quake = prev; registerQuake(); }
+  }
   saveSettings();
-  return publicSettings();
+  return { ...publicSettings(), quakeError: quakeResult?.error || null };
 });
 
 ipcMain.handle('launcher:list', async () => Promise.all(launchers().map(async (l) => ({ ...l, ssh: String(l.path).startsWith('ssh-session:'), icon: await launcherIcon(l.path) }))));
@@ -657,6 +743,8 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   refreshRss(true);
+  registerQuake();
 });
+app.on('will-quit', () => globalShortcut.unregisterAll());
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' && quitting) app.quit(); });
