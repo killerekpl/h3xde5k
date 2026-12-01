@@ -635,3 +635,7 @@ main[hidden]{display:none !important}
 .dmarker{height:4px;background:var(--acc);box-shadow:0 0 10px var(--glow);flex-shrink:0}
 .dempty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;border:1px dashed var(--line-strong);min-height:120px}
 #st-layout.on{color:var(--acc)}
+#ln-layout{border-style:solid;border-color:var(--acc);color:var(--acc)}
+#ln-layout.on{background:var(--acc);color:var(--ink)}
+#ln-layout[hidden]{display:none}
+#st-layout{border:1px solid var(--line-strong);padding:1px 6px}

@@ -83,13 +83,15 @@
           <p class="hint">Także Ctrl + kółko myszy albo Ctrl + / − / 0.</p>
         </div>
         <div class="card"><h4>UKŁAD DASHBOARDU</h4>
-          <p class="hint">Ukrywanie, przesuwanie i zmiana szerokości paneli: przycisk <b class="c-acc">▦ UKŁAD</b> nad dashboardem.</p>
+          <p class="hint">Ukrywanie, przesuwanie i zmiana szerokości paneli. Tryb edycji włączysz też przyciskiem <b class="c-acc">▦ UKŁAD</b> na pasku skrótów albo prawym klikiem na nagłówku panelu.</p>
+          <div class="row"><button type="button" class="btn-primary sm" id="l-layout">▦ EDYTUJ UKŁAD TERAZ</button></div>
         </div>`,
       init() {
         const cur = document.documentElement.dataset.theme;
         $('#l-themes').innerHTML = (window.h3xThemes || []).map((x) => `<button type="button" class="swatch${x.id === cur ? ' on' : ''}" data-t="${x.id}"><i style="background:${x.a}"></i><i style="background:${x.b}"></i>${x.name}</button>`).join('');
         $('#l-themes').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; window.h3xApplyTheme?.(b.dataset.t); document.querySelectorAll('#l-themes .swatch').forEach((x) => x.classList.toggle('on', x === b)); };
         const z = async (v) => { const nz = await hx.zoom.set(v); full.zoom = nz; $('#l-zv').textContent = Math.round(nz * 100) + '%'; };
+        $('#l-layout').onclick = () => { close(); window.h3xEditLayout?.(); };
         $('#l-zm').onclick = () => z(full.zoom - 0.05); $('#l-zp').onclick = () => z(full.zoom + 0.05); $('#l-z1').onclick = () => z(1);
       }
     },

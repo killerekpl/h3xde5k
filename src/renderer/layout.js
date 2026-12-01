@@ -96,9 +96,22 @@
       save();
     }
     $('#st-layout').classList.toggle('on', on);
+    $('#ln-layout').classList.toggle('on', on);
     render();
   }
-  $('#st-layout').onclick = () => { window.setView?.('dash'); setEditing(!editing); };
+  const toggleLayout = () => { window.setView?.('dash'); setEditing(!editing); };
+  $('#st-layout').onclick = toggleLayout;
+  $('#ln-layout').onclick = toggleLayout;
+  window.h3xEditLayout = () => { window.setView?.('dash'); if (!editing) setEditing(true); };
+  // right-click on any dashboard panel header enters layout editing
+  root.addEventListener('contextmenu', (e) => {
+    const ph = e.target.closest('.panel > .ph');
+    if (!ph || e.target.closest('input, textarea, button')) return;
+    e.preventDefault();
+    if (!editing) setEditing(true);
+  });
+  window.addEventListener('h3x-view', (e) => { $('#ln-layout').hidden = e.detail !== 'dash'; });
+  $('#ln-layout').hidden = root.hidden;
   document.addEventListener('keydown', (e) => { if (editing && e.key === 'Escape' && !e.target.closest('.modal-bg')) setEditing(false); });
   window.addEventListener('h3x-view', (e) => { if (editing && e.detail !== 'dash') setEditing(false); });
 
