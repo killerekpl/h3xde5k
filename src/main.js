@@ -48,6 +48,19 @@ function loadFeedsConfig() {
 }
 
 let win = null;
+
+// Windows: after a native dialog closes, give keyboard focus back to the page,
+// otherwise text inputs can stay unable to receive typing until the window is re-activated.
+for (const fn of ['showMessageBox', 'showOpenDialog', 'showSaveDialog']) {
+  const orig = dialog[fn].bind(dialog);
+  dialog[fn] = async (...args) => {
+    const r = await orig(...args);
+    setTimeout(() => {
+      if (win && !win.isDestroyed() && win.isVisible()) { win.blur(); win.focus(); win.webContents.focus(); }
+    }, 30);
+    return r;
+  };
+}
 let tray = null;
 let quitting = false;
 

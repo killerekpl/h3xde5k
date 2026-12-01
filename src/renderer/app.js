@@ -143,7 +143,7 @@ async function runLauncher(id) {
 }
 async function deleteLauncher(id) {
   const l = launchers.find((x) => x.id === id); if (!l) return;
-  if (!confirm(`Usunąć skrót „${l.name}”?`)) return;
+  if (!await h3xConfirm(`Usunąć skrót „${l.name}”?`)) return;
   await hx.launcher.remove(id);
   loadLaunchers();
 }
@@ -675,7 +675,7 @@ $('#nt-new').onclick = newNote;
 $('#nt-dir').onclick = () => hx.notes.openDir();
 $('#ed-del').onclick = async () => {
   const n = current(); if (!n) return;
-  if (!confirm(`Przenieść notatkę „${titleOf(n.body)}” do kosza?`)) return;
+  if (!await h3xConfirm(`Przenieść notatkę „${titleOf(n.body)}” do kosza?`)) return;
   dirty = false;
   await hx.notes.remove(n.id);
   notes = notes.filter((x) => x !== n);
@@ -725,11 +725,11 @@ $('#nt-import').onclick = async () => {
   setCmd('import notatek…');
   const r = await hx.notes.importNotes();
   if (r?.canceled) return;
-  if (r?.error) { setCmd('import: ' + r.error); alert(r.error); return; }
+  if (r?.error) { setCmd('import: ' + r.error); await h3xAlert(r.error); return; }
   setCmd(`import ${r.kind}: ${r.notes} notatek, ${r.files} załączników, ${r.links} linków → ${r.folder}/`);
   notesCollapsed.delete(r.folder); store.set('notesCollapsed', JSON.stringify([...notesCollapsed]));
   await loadNotes();
-  alert(`Zaimportowano z ${r.kind}:\n• ${r.notes} notatek\n• ${r.files} załączników (obrazki itp.)\n• ${r.links} przekonwertowanych linków\n\nFolder: ${r.folder}`);
+  await h3xAlert(`Zaimportowano z ${r.kind}:\n• ${r.notes} notatek\n• ${r.files} załączników (obrazki itp.)\n• ${r.links} przekonwertowanych linków\n\nFolder: ${r.folder}`);
 };
 
 window.h3xReloadNotes = () => loadNotes();

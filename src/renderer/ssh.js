@@ -91,7 +91,7 @@
       window.reloadLaunchers?.();
       setCmd(`pin "${s.name}" → pasek skrótów`);
     } else if (act === 'del') {
-      if (!confirm(`Usunąć sesję „${s.name}”? Zapisane hasło też zostanie usunięte.`)) return;
+      if (!await h3xConfirm(`Usunąć sesję „${s.name}”? Zapisane hasło też zostanie usunięte.`)) return;
       await hx.ssh.remove(id); loadSessions();
     }
   });
@@ -353,7 +353,7 @@
   async function closeTab(tid) {
     const i = tabs.findIndex((t) => t.tid === tid); if (i < 0) return;
     const t = tabs[i];
-    if (t.state === 'ready' && !confirm(`Zamknąć połączenie „${t.name}”?`)) return;
+    if (t.state === 'ready' && !await h3xConfirm(`Zamknąć połączenie „${t.name}”?`)) return;
     if (t.connId) await hx.ssh.close(t.connId);
     t.term.dispose(); t.el.remove();
     tabs.splice(i, 1);
@@ -508,9 +508,9 @@
     setCmd('import sesji: ' + b.textContent);
     const r = await hx.ssh.importSessions(b.dataset.imp);
     if (r?.canceled) return;
-    if (r?.error) { alert('Import nie powiódł się: ' + r.error); return; }
+    if (r?.error) { await h3xAlert('Import nie powiódł się: ' + r.error); return; }
     await loadSessions();
-    alert(r.found ? `${r.source}: znaleziono ${r.found} sesji SSH\n• dodano: ${r.added}\n• pominięto (już istnieją): ${r.skipped}\n\nHasła nie są importowane — aplikacja zapyta o nie przy pierwszym połączeniu.` : `${r.source}: nie znaleziono sesji SSH.${b.dataset.imp === 'moba' ? '\n\nW MobaXterm możesz też wyeksportować sesje: Sessions → Export sessions (.mxtsessions) i użyć opcji „Z pliku…”.' : ''}`);
+    await h3xAlert(r.found ? `${r.source}: znaleziono ${r.found} sesji SSH\n• dodano: ${r.added}\n• pominięto (już istnieją): ${r.skipped}\n\nHasła nie są importowane — aplikacja zapyta o nie przy pierwszym połączeniu.` : `${r.source}: nie znaleziono sesji SSH.${b.dataset.imp === 'moba' ? '\n\nW MobaXterm możesz też wyeksportować sesje: Sessions → Export sessions (.mxtsessions) i użyć opcji „Z pliku…”.' : ''}`);
   });
 
   hx.ssh.onOpen((id) => { const s = sessions.find((x) => x.id === id); if (s) openSession(id); else loadSessions().then(() => openSession(id)); });

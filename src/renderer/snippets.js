@@ -37,11 +37,11 @@
     t.term.focus();
     setCmd(`snippet → ${t.name}: ${x.name}`);
   }
-  function sendAll(x) {
+  async function sendAll(x) {
     const targets = window.sshBridge?.readyTabs() || [];
     if (!targets.length) { setCmd('snippet: brak połączonych sesji'); return; }
     const names = targets.map((t) => t.name).join(', ');
-    if (!confirm(`Wysłać „${x.name}” do ${targets.length} sesji?\n\n${names}\n\n$ ${x.cmd}`)) return;
+    if (!await h3xConfirm(`Wysłać „${x.name}” do ${targets.length} sesji?\n\n${names}\n\n$ ${x.cmd}`)) return;
     window.sshBridge.sendAll(payload(x));
     setCmd(`snippet ⇉ ${targets.length} sesji: ${x.name}`);
   }
@@ -95,7 +95,7 @@
   $('#sn-cancel').onclick = close;
   modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   $('#sn-delete').onclick = async () => {
-    if (!confirm(`Usunąć snippet „${editing.name}”?`)) return;
+    if (!await h3xConfirm(`Usunąć snippet „${editing.name}”?`)) return;
     list = list.filter((x) => x !== editing); close(); await persist();
   };
   $('#sn-form').addEventListener('submit', async (e) => {

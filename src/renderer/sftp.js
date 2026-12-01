@@ -307,7 +307,7 @@
       case 'delete': {
         if (!sel.length) return;
         const dirs = sel.filter((e) => e.type === 'd').length;
-        if (!confirm(`Usunąć na serwerze ${sel.length === 1 ? `„${sel[0].name}”` : sel.length + ' elementów'}?${dirs ? '\nFoldery zostaną usunięte razem z zawartością!' : ''}\nTej operacji nie da się cofnąć.`)) return;
+        if (!await h3xConfirm(`Usunąć na serwerze ${sel.length === 1 ? `„${sel[0].name}”` : sel.length + ' elementów'}?${dirs ? '\nFoldery zostaną usunięte razem z zawartością!' : ''}\nTej operacji nie da się cofnąć.`)) return;
         r = await hx.sftp.remove(c, sel.map((e) => full(e.name)));
         if (!r.error) s.sel.clear();
         break;
@@ -423,7 +423,7 @@
     setCmd(`sftp get ${remote}`);
     const r = await hx.sftp.readText(conn(), remote);
     if (r.error) {
-      if (confirm(`${r.error}\n\nOtworzyć plik w domyślnym programie Windows? Zapisane zmiany wrócą na serwer automatycznie.`)) {
+      if (await h3xConfirm(`${r.error}\n\nOtworzyć plik w domyślnym programie Windows? Zapisane zmiany wrócą na serwer automatycznie.`)) {
         const x = await hx.sftp.openExternal(conn(), remote);
         if (x?.error) setCmd('sftp: ' + x.error);
       }
@@ -451,8 +451,8 @@
     setCmd(`sftp put ${feFile}: OK`);
     if (!panel.hidden) load(null, true);
   }
-  function feClose() {
-    if (dirty() && !confirm('Masz niezapisane zmiany. Zamknąć bez zapisywania?')) return;
+  async function feClose() {
+    if (dirty() && !await h3xConfirm('Masz niezapisane zmiany. Zamknąć bez zapisywania?')) return;
     fe.hidden = true; feFile = null;
     window.sshBridge?.activeTab()?.term.focus();
   }

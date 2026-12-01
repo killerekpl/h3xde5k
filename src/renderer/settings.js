@@ -216,7 +216,7 @@
           e.preventDefault();
           const v = $('#u-tok').value.trim(); if (!v) return;
           const r = await hx.update.config({ token: v });
-          if (r.error) { alert(r.error); return; }
+          if (r.error) { await h3xAlert(r.error); return; }
           upd.hasToken = true; renderSection(); hx.update.check();
         };
         $('#u-tok-del') && ($('#u-tok-del').onclick = async () => { await hx.update.config({ token: '' }); upd.hasToken = false; renderSection(); });
@@ -235,7 +235,7 @@
         </div>`,
       init() {
         $('#b-exp').onclick = async () => { const r = await hx.cfg.exportAll(); if (r.ok) $('#b-res').textContent = '✓ zapisano: ' + r.file; };
-        $('#b-imp').onclick = async () => { const r = await hx.cfg.importAll(); if (r?.error) alert(r.error); };
+        $('#b-imp').onclick = async () => { const r = await hx.cfg.importAll(); if (r?.error) await h3xAlert(r.error); };
       }
     },
     // ---------------------------------------------------------------- shortcuts

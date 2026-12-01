@@ -115,7 +115,7 @@
   document.addEventListener('keydown', (e) => { if (editing && e.key === 'Escape' && !e.target.closest('.modal-bg')) setEditing(false); });
   window.addEventListener('h3x-view', (e) => { if (editing && e.detail !== 'dash') setEditing(false); });
 
-  $('#dash-bar').addEventListener('click', (e) => {
+  $('#dash-bar').addEventListener('click', async (e) => {
     const show = e.target.closest('[data-show]');
     if (show) {
       const id = show.dataset.show;
@@ -124,7 +124,7 @@
       target.p.push(id); save(); render(); return;
     }
     if (e.target.closest('#dl-addcol')) { L.cols.push({ w: 300, p: [] }); save(); render(); return; }
-    if (e.target.closest('#dl-reset')) { if (confirm('Przywrócić domyślny układ dashboardu?')) { L = clone(DEFAULT); save(); render(); } return; }
+    if (e.target.closest('#dl-reset')) { if (await h3xConfirm('Przywrócić domyślny układ dashboardu?')) { L = clone(DEFAULT); save(); render(); } return; }
     if (e.target.closest('#dl-done')) setEditing(false);
   });
   root.addEventListener('click', (e) => {
