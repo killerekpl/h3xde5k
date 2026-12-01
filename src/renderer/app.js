@@ -68,6 +68,7 @@ function applyTheme(id, persist) {
   } else $('#theme-list').innerHTML = THEMES.map((x) =>
     `<button type="button" class="swatch${x.id === t.id ? ' on' : ''}" data-theme-id="${x.id}"><i style="background:${x.a}"></i><i style="background:${x.b}"></i>${x.name}</button>`).join('');
   if (persist) hx.settings.set({ theme: t.id });
+  window.dispatchEvent(new Event('h3x-theme'));
 }
 applyTheme(store.get('theme', 'matrix'));
 $('#theme-list').addEventListener('click', (e) => {
@@ -217,6 +218,7 @@ $('#ln-add').onclick = () => openLauncherModal(null);
 $('#ln-cancel').onclick = closeModal;
 $('#ln-delete').onclick = async () => { const id = editingId; closeModal(); await deleteLauncher(id); };
 modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 $('#ln-browse').onclick = async () => {
   const p = await hx.launcher.pick();
   if (!p) return;
@@ -244,6 +246,7 @@ bar.addEventListener('drop', async (e) => {
   loadLaunchers();
 });
 loadLaunchers();
+window.reloadLaunchers = loadLaunchers;
 
 // ============================================================ icons (weather)
 const ICON = {
@@ -642,6 +645,10 @@ async function loadNotes() {
 // ============================================================ shortcuts
 document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  // view switching works everywhere, also inside a terminal
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2')) { e.preventDefault(); e.stopPropagation(); window.setView?.(e.key === '1' ? 'dash' : 'ssh'); return; }
+  // everything else belongs to the terminal when it has focus
+  if (e.target.closest?.('.xterm') || e.target.closest?.('.modal-bg')) { if (e.key === 'Escape' && e.target.closest?.('.modal-bg')) { /* handled by dialogs */ } return; }
   if (e.key === 'Escape') { closePop(); if (!modal.hidden) closeModal(); else if (lnEditing) setLnEditing(false); return; }
   if (e.altKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) {
     const l = launchers[Number(e.key) - 1];

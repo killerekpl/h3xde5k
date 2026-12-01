@@ -2,6 +2,12 @@
 
 Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie. W jednym oknie:
 
+- **Klient SSH:**
+  - menedżer sesji z folderami, kolorami i wyszukiwarką; terminal w zakładkach (xterm.js, 256 kolorów, `htop`, `vim`, `mc`);
+  - logowanie hasłem, kluczem prywatnym, agentem OpenSSH albo Pageantem; hasła szyfrowane przez Windows (DPAPI);
+  - weryfikacja klucza serwera (known_hosts) z ostrzeżeniem, gdy klucz się zmieni;
+  - szybkie połączenie `user@host:port`, komenda startowa, keepalive, ponowne łączenie Enterem;
+  - przypinanie sesji do paska skrótów (`Alt+1…9`).
 - **Skróty do programów.** Pasek u góry: VMware, MobaXterm, PowerShell, cokolwiek chcesz. `+ DODAJ` albo przeciągnij plik `.exe` / `.lnk` na pasek. Prawy klik pozwala edytować, przesunąć albo usunąć skrót. `Alt+1…9` uruchamia skrót z klawiatury.
 - **Notatki z formatowaniem.** Tryb **WYSIWYG** pokazuje pogrubienie, nagłówki, linie, listy, checkboxy, tabele, cytaty i kod tak, jak będą wyglądać. Tryb **MARKDOWN** pokazuje surowy tekst. `A− / A+` zmienia rozmiar czcionki. Notatki to zwykłe pliki `.md` w `Dokumenty\H3XDE5K\notes`.
 - **Pogoda dla Wrocławia** z Open-Meteo: stan bieżący, kolejne godziny i prognoza na 7 dni.
@@ -20,9 +26,10 @@ Plik nie jest podpisany, więc Windows SmartScreen może go zatrzymać. Wtedy wy
 | Kanały RSS i interwał (`refreshMinutes`) | `%APPDATA%\H3XDE5K\feeds.json`, otwierany ikoną ołówka w panelu RSS |
 | Miasto pogody, skróty, motyw, skala | `%APPDATA%\H3XDE5K\settings.json` |
 | Notatki | `Dokumenty\H3XDE5K\notes\*.md` |
+| Sesje SSH / znane hosty | `%APPDATA%\H3XDE5K\ssh-sessions.json`, `ssh-known-hosts.json` (hasła: `ssh-secrets.json`, zaszyfrowane DPAPI) |
 
 ## Skróty klawiszowe
-`Ctrl+N` nowa notatka · `Ctrl+S` zapisz · `Ctrl+M` WYSIWYG/Markdown · `Ctrl+T` speedtest · `F5` odśwież · `Alt+1…9` programy z paska · `Ctrl + / − / 0` skala
+`Ctrl+1` / `Ctrl+2` dashboard / SSH · w terminalu: zaznacz = kopiuj, PPM = wklej, `Ctrl+Shift+C/V`, `Ctrl+Tab` następna zakładka, `Ctrl+Shift+W` zamknij · `Ctrl+N` nowa notatka · `Ctrl+S` zapisz · `Ctrl+M` WYSIWYG/Markdown · `Ctrl+T` speedtest · `F5` odśwież · `Alt+1…9` programy z paska · `Ctrl + / − / 0` skala
 
 ## Rozwój
 ```

@@ -6,6 +6,7 @@
 <title>H3XDE5K</title>
 <link rel="stylesheet" href="vendor/toastui-editor.css">
 <link rel="stylesheet" href="vendor/toastui-editor-dark.css">
+<link rel="stylesheet" href="vendor/xterm.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -16,8 +17,12 @@
     <div class="tb-left">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="c-acc"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
       <span class="brand">H3XDE5K</span>
-      <span class="muted small" id="tb-sub">// niezbędnik</span>
+      <span class="muted small hide-s" id="tb-sub">// niezbędnik</span>
     </div>
+    <nav class="views" aria-label="Widok">
+      <button type="button" class="view-btn on" data-view="dash" title="Ctrl+1">DASHBOARD</button>
+      <button type="button" class="view-btn" data-view="ssh" title="Ctrl+2">SSH <span class="badge" id="ssh-badge" hidden>0</span></button>
+    </nav>
     <div class="tb-btns">
       <button type="button" class="tb-btn" id="btn-min" aria-label="Minimalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
       <button type="button" class="tb-btn" id="btn-max" aria-label="Maksymalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
@@ -63,7 +68,7 @@
     <button type="button" class="ln-add" id="ln-add" title="Dodaj skrót (możesz też przeciągnąć tu plik .exe / .lnk)">+ DODAJ</button>
   </nav>
 
-  <main class="grid">
+  <main class="grid" id="view-dash">
     <!-- COL 1 -->
     <div class="col scroll">
       <section class="panel" id="weather">
@@ -159,11 +164,54 @@
     </section>
   </main>
 
+
+  <!-- ================= SSH view ================= -->
+  <main class="sshv" id="view-ssh" hidden>
+    <aside class="panel ssh-side">
+      <div class="ph">
+        <span class="ph-title">[SSH] SESJE</span>
+        <span class="ph-meta"><button type="button" class="icon-btn solid" id="ssh-new" aria-label="Nowa sesja" title="Nowa sesja"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+      </div>
+      <div class="search">
+        <label class="search-box"><span class="c-acc">&gt;</span><span class="sr">Szukaj sesji</span><input type="text" id="ssh-q" placeholder="szukaj hosta..." spellcheck="false"></label>
+      </div>
+      <div class="ssh-tree scroll" id="ssh-tree"></div>
+      <div class="pf"><span id="ssh-count">—</span><span id="ssh-enc" class="trunc"></span></div>
+    </aside>
+
+    <section class="panel ssh-main">
+      <div class="ssh-tabbar">
+        <div class="ssh-tabs scroll-x" id="ssh-tabs" role="tablist"></div>
+        <form class="quick" id="ssh-quick" autocomplete="off">
+          <span class="c-acc">ssh</span>
+          <label class="sr" for="ssh-quick-in">Szybkie połączenie</label>
+          <input type="text" id="ssh-quick-in" placeholder="user@host[:port]" spellcheck="false">
+        </form>
+        <button type="button" class="icon-btn" id="term-fs-down" aria-label="Mniejsza czcionka terminala" title="Mniejsza czcionka">A−</button>
+        <button type="button" class="icon-btn" id="term-fs-up" aria-label="Większa czcionka terminala" title="Większa czcionka">A+</button>
+      </div>
+      <div class="ssh-terms" id="ssh-terms">
+        <div class="ssh-empty" id="ssh-empty">
+          <pre class="ascii" aria-hidden="true">
+ ██╗  ██╗██████╗ ██╗  ██╗
+ ██║  ██║╚════██╗╚██╗██╔╝
+ ███████║ █████╔╝ ╚███╔╝
+ ██╔══██║ ╚═══██╗ ██╔██╗
+ ██║  ██║██████╔╝██╔╝ ██╗
+ ╚═╝  ╚═╝╚═════╝ ╚═╝  ╚═╝  ssh</pre>
+          <p>&gt; brak aktywnych połączeń</p>
+          <p class="muted">podwójny klik na sesji z listy · <b class="c-acc">+</b> nowa sesja · albo wpisz <b class="c-acc">user@host</b> w polu „ssh” u góry</p>
+        </div>
+      </div>
+      <div class="pf"><span id="ssh-st" class="trunc">—</span><span class="muted hide-s">zaznacz = kopiuj · PPM = wklej · Ctrl+Shift+C/V · Ctrl+Tab zakładki</span></div>
+    </section>
+  </main>
+
   <footer class="cmd">
     <span class="c-acc" id="cmd-user">user@h3xde5k</span><span class="muted">:</span><span class="c-acc2">~</span><span class="muted">$</span>
     <span id="cmd-line" class="c-text trunc">h3xde5k --start</span><span class="cursor"></span>
     <span class="grow"></span>
-    <span class="muted hide-s">Alt+1..9 skróty · F5 odśwież · Ctrl+T speedtest · Ctrl+N notatka</span>
+    <span class="muted hide-s">Ctrl+1/2 widok · Alt+1..9 skróty · F5 odśwież · Ctrl+T speedtest · Ctrl+N notatka</span>
   </footer>
 
   <!-- launcher edit dialog -->
@@ -185,9 +233,69 @@
       </div>
     </form>
   </div>
+
+  <!-- SSH session dialog -->
+  <div class="modal-bg" id="ss-modal" hidden>
+    <form class="modal wide" id="ss-form" autocomplete="off">
+      <div class="ph"><span class="ph-title" id="ss-title">// NOWA SESJA SSH</span></div>
+      <div class="modal-body grid2">
+        <label class="field"><span>Nazwa</span><input type="text" id="ss-name" maxlength="60" placeholder="np. proxmox-01"></label>
+        <label class="field"><span>Folder</span><input type="text" id="ss-folder" maxlength="40" list="ss-folders" placeholder="np. Homelab"><datalist id="ss-folders"></datalist></label>
+        <label class="field span2"><span>Host / adres IP</span><input type="text" id="ss-host" required placeholder="192.168.1.10 albo serwer.example.com"></label>
+        <label class="field"><span>Użytkownik</span><input type="text" id="ss-user" placeholder="root"></label>
+        <label class="field"><span>Port</span><input type="number" id="ss-port" min="1" max="65535" value="22"></label>
+        <label class="field span2"><span>Logowanie</span>
+          <select id="ss-auth">
+            <option value="password">Hasło</option>
+            <option value="key">Klucz prywatny (id_ed25519, id_rsa, .pem)</option>
+            <option value="agent">Agent OpenSSH (Windows ssh-agent)</option>
+            <option value="pageant">Pageant (PuTTY)</option>
+          </select>
+        </label>
+        <div class="span2 auth-pane" id="ss-pw-pane">
+          <label class="field"><span>Hasło <span id="ss-pw-state" class="c-acc"></span></span><input type="password" id="ss-pw" placeholder="zostaw puste, aby pytać przy łączeniu"></label>
+          <label class="check"><input type="checkbox" id="ss-pw-save" checked> zapamiętaj hasło (szyfrowane przez Windows)</label>
+          <button type="button" class="linkbtn" id="ss-pw-forget" hidden>zapomnij zapisane hasło</button>
+        </div>
+        <div class="span2 auth-pane" id="ss-key-pane" hidden>
+          <label class="field"><span>Plik klucza prywatnego</span><span class="field-row"><input type="text" id="ss-key" placeholder="C:\Users\...\.ssh\id_ed25519"><button type="button" class="btn-ghost" id="ss-key-browse">WYBIERZ…</button></span></label>
+          <label class="field"><span>Hasło do klucza (jeśli jest) <span id="ss-pp-state" class="c-acc"></span></span><input type="password" id="ss-pp" placeholder="opcjonalnie"></label>
+        </div>
+        <label class="field span2"><span>Komenda po zalogowaniu (opcjonalnie)</span><input type="text" id="ss-startup" placeholder="np. cd /var/log &amp;&amp; tail -f syslog"></label>
+        <div class="field span2"><span>Kolor znacznika</span><div class="colors" id="ss-colors" role="radiogroup" aria-label="Kolor znacznika"></div></div>
+        <label class="check span2"><input type="checkbox" id="ss-keepalive" checked> keepalive (utrzymuj połączenie, co 15 s)</label>
+      </div>
+      <div class="modal-foot">
+        <span class="grow"></span>
+        <button type="button" class="btn-ghost" id="ss-cancel">ANULUJ</button>
+        <button type="submit" class="btn-ghost" id="ss-save">ZAPISZ</button>
+        <button type="submit" class="btn-primary sm" id="ss-save-go" data-go="1">ZAPISZ I POŁĄCZ</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- password / passphrase prompt -->
+  <div class="modal-bg" id="pw-modal" hidden>
+    <form class="modal" id="pw-form" autocomplete="off">
+      <div class="ph"><span class="ph-title" id="pw-title">// HASŁO</span></div>
+      <div class="modal-body">
+        <p class="err" id="pw-err" hidden></p>
+        <label class="field"><span id="pw-label">Hasło</span><input type="password" id="pw-in"></label>
+        <label class="check"><input type="checkbox" id="pw-save" checked> zapamiętaj (szyfrowane przez Windows)</label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-ghost" id="pw-cancel">ANULUJ</button>
+        <button type="submit" class="btn-primary sm">POŁĄCZ</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <script src="vendor/toastui-all.js"></script>
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-fit.js"></script>
+<script src="vendor/addon-web-links.js"></script>
 <script src="app.js"></script>
+<script src="ssh.js"></script>
 </body>
 </html>

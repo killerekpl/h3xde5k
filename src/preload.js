@@ -49,6 +49,22 @@ contextBridge.exposeInMainWorld('hx', {
     onChanged: on('launcher:changed'),
     pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } }
   },
+  ssh: {
+    sessions: () => ipcRenderer.invoke('ssh:sessions'),
+    save: (s, secret) => ipcRenderer.invoke('ssh:save', s, secret),
+    remove: (id) => ipcRenderer.invoke('ssh:delete', id),
+    duplicate: (id) => ipcRenderer.invoke('ssh:duplicate', id),
+    forget: (id) => ipcRenderer.invoke('ssh:forget', id),
+    pickKey: () => ipcRenderer.invoke('ssh:pickKey'),
+    encryption: () => ipcRenderer.invoke('ssh:encryption'),
+    connect: (id, opts) => ipcRenderer.invoke('ssh:connect', id, opts),
+    write: (connId, data) => ipcRenderer.send('ssh:write', connId, data),
+    resize: (connId, cols, rows) => ipcRenderer.send('ssh:resize', connId, cols, rows),
+    close: (connId) => ipcRenderer.invoke('ssh:close', connId),
+    onData: on('ssh:data'),
+    onStatus: on('ssh:status'),
+    onOpen: on('ssh:open')
+  },
   zoom: { set: (z) => ipcRenderer.invoke('zoom:set', z), onChanged: on('zoom:changed') },
   openExternal: (url) => ipcRenderer.invoke('open:external', url),
   settings: {

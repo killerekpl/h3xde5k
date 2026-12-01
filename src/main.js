@@ -210,6 +210,7 @@ async function launch(id) {
   if (!l) return { error: 'nie znaleziono skrótu' };
   const target = String(l.path || '').trim();
   if (/^https?:\/\//i.test(target)) { openExternal(target); return { ok: true }; }
+  if (target.startsWith('ssh-session:')) { showWindow(); send('ssh:open', target.slice(12)); return { ok: true }; }
   if (!fs.existsSync(target)) return { error: 'plik nie istnieje: ' + target };
   if (l.args && /\.(exe|bat|cmd|com)$/i.test(target)) {
     const child = spawn(target, splitArgs(l.args), { cwd: path.dirname(target), detached: true, stdio: 'ignore', windowsHide: false });
@@ -222,7 +223,7 @@ async function launch(id) {
 }
 async function launcherIcon(p) {
   try {
-    if (/^https?:/i.test(p)) return null;
+    if (/^(https?|ssh-session):/i.test(p)) return null;
     const img = await app.getFileIcon(p, { size: 'normal' });
     return img.isEmpty() ? null : img.toDataURL();
   } catch { return null; }
@@ -527,6 +528,9 @@ async function runSpeedtest() {
   }
 }
 
+// ---------------------------------------------------------------- SSH
+const ssh = require('./ssh')({ getWin: () => win, send, userDir: USER_DIR });
+
 // ---------------------------------------------------------------- IPC
 function publicSettings() {
   return { zoom: currentZoom(), theme: settings.theme, autostart: settings.autostart, startHidden: settings.startHidden, closeToTray: settings.closeToTray, notesDir: settings.notesDir, city: settings.city, packaged: app.isPackaged, version: app.getVersion() };
@@ -562,7 +566,7 @@ ipcMain.handle('settings:set', (_e, patch) => {
   return publicSettings();
 });
 
-ipcMain.handle('launcher:list', async () => Promise.all(launchers().map(async (l) => ({ ...l, icon: await launcherIcon(l.path) }))));
+ipcMain.handle('launcher:list', async () => Promise.all(launchers().map(async (l) => ({ ...l, ssh: String(l.path).startsWith('ssh-session:'), icon: await launcherIcon(l.path) }))));
 ipcMain.handle('launcher:launch', (_e, id) => launch(id));
 ipcMain.handle('launcher:save', (_e, item) => {
   const list = launchers();
