@@ -13,9 +13,10 @@
 
   // ================================================================ views
   function setView(v) {
+    if (!['dash', 'ssh', 'cyber'].includes(v)) v = 'dash';
     const ssh = v === 'ssh';
-    $('#view-dash').hidden = ssh;
-    $('#view-ssh').hidden = !ssh;
+    ['dash', 'ssh', 'cyber'].forEach((x) => { $('#view-' + x).hidden = x !== v; });
+    window.dispatchEvent(new CustomEvent('h3x-view', { detail: v }));
     document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
     store.set('view', v);
     if (ssh) requestAnimationFrame(() => { fitActive(); activeTab()?.term.focus(); });
@@ -345,7 +346,7 @@
       if (e.ctrlKey && e.key === 'Tab') { cycleTab(e.shiftKey ? -1 : 1); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyW') { closeTab(t.tid); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyF') { window.toggleSftp?.(); return false; }
-      if (e.ctrlKey && !e.shiftKey && (e.key === '1' || e.key === '2')) return false;
+      if (e.ctrlKey && !e.shiftKey && (e.key === '1' || e.key === '2' || e.key === '3')) return false;
       return true;
     });
     activate(t.tid);

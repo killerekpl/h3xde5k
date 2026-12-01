@@ -600,7 +600,7 @@ async function runSpeedtest() {
 }
 
 // ---------------------------------------------------------------- IMGW warnings + rates
-require('./extras')({ fetchWithTimeout });
+require('./extras')({ fetchWithTimeout, userDir: USER_DIR });
 
 // ---------------------------------------------------------------- SSH
 const ssh = require('./ssh')({ getWin: () => win, send, userDir: USER_DIR });

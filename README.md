@@ -14,6 +14,9 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
   - nowy folder/plik, zmiana nazwy (F2), chmod, usuwanie (Del, także całych folderów);
   - edycja plików z serwera w H3XDE5K (Ctrl+S zapisuje na serwer) albo „Otwórz w programie”: zapisane zmiany wracają na serwer automatycznie;
   - „cd tutaj w terminalu” i podążanie za katalogiem terminala (dla powłok wysyłających OSC 7).
+- **Zakładka CYBER** (`Ctrl+3`):
+  - **toolbox offline**: Base64/Base64URL/Hex/URL/HTML/ROT13/binarnie, hashe MD5/SHA-1/SHA-256/384/512 (tekst lub upuszczony plik, porównywanie), dekoder JWT (status ważności, bez weryfikacji podpisu), konwerter timestampów, kalkulator podsieci CIDR z podziałem, generator haseł (entropia) i UUID v4;
+  - **obserwator CVE**: nowe podatności z NVD i lista aktywnie wykorzystywanych CISA KEV, filtrowane po Twoich słowach kluczowych, z oceną CVSS, oznaczeniem ransomware, licznikiem na zakładce i powiadomieniem o nowych krytycznych.
 - **Skróty do programów.** Pasek u góry: VMware, MobaXterm, PowerShell, cokolwiek chcesz. `+ DODAJ` albo przeciągnij plik `.exe` / `.lnk` na pasek. Prawy klik pozwala edytować, przesunąć albo usunąć skrót. `Alt+1…9` uruchamia skrót z klawiatury.
 - **Notatki z formatowaniem.** Tryb **WYSIWYG** pokazuje pogrubienie, nagłówki, linie, listy, checkboxy, tabele, cytaty i kod tak, jak będą wyglądać. Tryb **MARKDOWN** pokazuje surowy tekst. `A− / A+` zmienia rozmiar czcionki. Notatki to zwykłe pliki `.md` w `Dokumenty\H3XDE5K\notes`.
 - **Pogoda dla Wrocławia** z Open-Meteo: stan bieżący, kolejne godziny i prognoza na 7 dni.

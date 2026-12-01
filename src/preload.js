@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('hx', {
   weather: () => ipcRenderer.invoke('weather:get'),
   imgw: () => ipcRenderer.invoke('imgw:get'),
   rates: () => ipcRenderer.invoke('rates:get'),
+  cve: (force, days) => ipcRenderer.invoke('cve:get', !!force, days),
   onQuake: on('quake:state'),
   ip: () => ipcRenderer.invoke('ip:get'),
   rss: {

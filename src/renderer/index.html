@@ -22,6 +22,7 @@
     <nav class="views" aria-label="Widok">
       <button type="button" class="view-btn on" data-view="dash" title="Ctrl+1">DASHBOARD</button>
       <button type="button" class="view-btn" data-view="ssh" title="Ctrl+2">SSH <span class="badge" id="ssh-badge" hidden>0</span></button>
+      <button type="button" class="view-btn" data-view="cyber" title="Ctrl+3">CYBER <span class="badge warn" id="cve-badge" hidden>0</span></button>
     </nav>
     <div class="tb-btns">
       <button type="button" class="tb-btn" id="btn-min" aria-label="Minimalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
@@ -244,6 +245,57 @@
     </section>
   </main>
 
+  <!-- ================= CYBER view ================= -->
+  <main class="cyberv" id="view-cyber" hidden>
+    <section class="panel tbx">
+      <div class="ph"><span class="ph-title">[TOOLBOX]</span><span class="ph-meta">offline · nic nie wychodzi z komputera</span></div>
+      <div class="tbx-body">
+        <nav class="tbx-nav" id="tbx-nav" aria-label="Narzędzia">
+          <button type="button" data-tool="codec">ENKODERY</button>
+          <button type="button" data-tool="hash">HASHE</button>
+          <button type="button" data-tool="jwt">JWT</button>
+          <button type="button" data-tool="time">TIMESTAMP</button>
+          <button type="button" data-tool="cidr">CIDR / PODSIEĆ</button>
+          <button type="button" data-tool="pass">HASŁA</button>
+          <button type="button" data-tool="uuid">UUID</button>
+        </nav>
+        <div class="tbx-work scroll" id="tbx-work"></div>
+      </div>
+    </section>
+
+    <section class="panel cve">
+      <div class="ph">
+        <span class="ph-title">[CVE] OBSERWATOR</span>
+        <span class="ph-meta">
+          <span id="cve-sync" class="trunc">—</span>
+          <button type="button" class="icon-btn" id="cve-refresh" aria-label="Odśwież CVE" title="Odśwież (NVD + CISA KEV)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><polyline points="21 3 21 9 15 9"/></svg></button>
+        </span>
+      </div>
+      <div class="cve-kw">
+        <div class="chips" id="cve-chips"></div>
+        <form id="cve-kw-form" class="kw-add" autocomplete="off"><label class="sr" for="cve-kw-in">Dodaj słowo kluczowe</label><input type="text" id="cve-kw-in" placeholder="+ słowo (np. mikrotik)" spellcheck="false"></form>
+      </div>
+      <div class="cve-filters">
+        <span class="seg" role="group" aria-label="Zakres">
+          <button type="button" class="tab" data-scope="mine">MOJE</button>
+          <button type="button" class="tab" data-scope="kev">KEV</button>
+          <button type="button" class="tab" data-scope="all">WSZYSTKIE</button>
+        </span>
+        <span class="seg" role="group" aria-label="Minimalna ważność">
+          <button type="button" class="tab" data-sev="0">≥ ALL</button>
+          <button type="button" class="tab" data-sev="7">≥ HIGH</button>
+          <button type="button" class="tab" data-sev="9">CRITICAL</button>
+        </span>
+        <label class="sr" for="cve-days">Okres</label>
+        <select id="cve-days" class="qk-sel"><option value="3">3 dni</option><option value="7">7 dni</option><option value="14">14 dni</option><option value="30">30 dni</option></select>
+        <label class="sr" for="cve-q">Szukaj</label>
+        <input type="text" id="cve-q" class="cve-q" placeholder="filtruj…" spellcheck="false">
+      </div>
+      <div class="cve-list scroll" id="cve-list"><div class="empty">pobieranie NVD + CISA KEV…</div></div>
+      <div class="pf"><span id="cve-count">—</span><span id="cve-err" class="trunc"></span></div>
+    </section>
+  </main>
+
   <footer class="cmd">
     <span class="c-acc" id="cmd-user">user@h3xde5k</span><span class="muted">:</span><span class="c-acc2">~</span><span class="muted">$</span>
     <span id="cmd-line" class="c-text trunc">h3xde5k --start</span><span class="cursor"></span>
@@ -377,5 +429,7 @@
 <script src="ssh.js"></script>
 <script src="sftp.js"></script>
 <script src="extras.js"></script>
+<script src="md5.js"></script>
+<script src="cyber.js"></script>
 </body>
 </html>
