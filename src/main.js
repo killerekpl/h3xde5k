@@ -605,6 +605,9 @@ require('./extras')({ fetchWithTimeout, userDir: USER_DIR });
 // ---------------------------------------------------------------- SSH
 const ssh = require('./ssh')({ getWin: () => win, send, userDir: USER_DIR });
 
+// ---------------------------------------------------------------- local terminals
+require('./pty')({ send });
+
 // ---------------------------------------------------------------- IPC
 function publicSettings() {
   return { quake: quakeCfg(), zoom: currentZoom(), theme: settings.theme, autostart: settings.autostart, startHidden: settings.startHidden, closeToTray: settings.closeToTray, notesDir: settings.notesDir, city: settings.city, packaged: app.isPackaged, version: app.getVersion() };

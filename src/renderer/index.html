@@ -22,7 +22,8 @@
     <nav class="views" aria-label="Widok">
       <button type="button" class="view-btn on" data-view="dash" title="Ctrl+1">DASHBOARD</button>
       <button type="button" class="view-btn" data-view="ssh" title="Ctrl+2">SSH <span class="badge" id="ssh-badge" hidden>0</span></button>
-      <button type="button" class="view-btn" data-view="cyber" title="Ctrl+3">CYBER <span class="badge warn" id="cve-badge" hidden>0</span></button>
+      <button type="button" class="view-btn" data-view="term" title="Ctrl+3">TERMINAL <span class="badge" id="pty-badge" hidden>0</span></button>
+      <button type="button" class="view-btn" data-view="cyber" title="Ctrl+4">CYBER <span class="badge warn" id="cve-badge" hidden>0</span></button>
     </nav>
     <div class="tb-btns">
       <button type="button" class="tb-btn" id="btn-min" aria-label="Minimalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
@@ -198,10 +199,12 @@
           <label class="sr" for="ssh-quick-in">Szybkie połączenie</label>
           <input type="text" id="ssh-quick-in" placeholder="user@host[:port]" spellcheck="false">
         </form>
+        <button type="button" class="tab" id="stats-toggle" aria-pressed="true" title="Statystyki serwera (CPU, RAM, dyski)">STATY</button>
         <button type="button" class="tab" id="sftp-toggle" aria-pressed="false" title="Panel plików SFTP (Ctrl+Shift+F)">SFTP</button>
         <button type="button" class="icon-btn" id="term-fs-down" aria-label="Mniejsza czcionka terminala" title="Mniejsza czcionka">A−</button>
         <button type="button" class="icon-btn" id="term-fs-up" aria-label="Większa czcionka terminala" title="Większa czcionka">A+</button>
       </div>
+      <div class="srv-stats" id="srv-stats" hidden></div>
       <div class="ssh-body">
         <div class="ssh-terms" id="ssh-terms">
         <div class="ssh-empty" id="ssh-empty">
@@ -242,6 +245,29 @@
         </aside>
       </div>
       <div class="pf"><span id="ssh-st" class="trunc">—</span><span class="muted hide-s">zaznacz = kopiuj · PPM = wklej · Ctrl+Shift+C/V · Ctrl+Tab zakładki</span></div>
+    </section>
+  </main>
+
+  <!-- ================= local terminal view ================= -->
+  <main class="termv" id="view-term" hidden>
+    <section class="panel term-main">
+      <div class="ssh-tabbar">
+        <div class="ssh-tabs scroll-x" id="pt-tabs" role="tablist"></div>
+        <div class="pt-new" id="pt-new" aria-label="Nowy terminal"></div>
+        <button type="button" class="icon-btn" id="pt-fs-down" aria-label="Mniejsza czcionka terminala" title="Mniejsza czcionka">A−</button>
+        <button type="button" class="icon-btn" id="pt-fs-up" aria-label="Większa czcionka terminala" title="Większa czcionka">A+</button>
+      </div>
+      <div class="ssh-terms" id="pt-terms">
+        <div class="ssh-empty" id="pt-empty">
+          <pre class="ascii" aria-hidden="true">
+ ╔╦╗╔═╗╦═╗╔╦╗
+  ║ ║╣ ╠╦╝║║║
+  ╩ ╚═╝╩╚═╩ ╩  local</pre>
+          <p>&gt; brak otwartych terminali</p>
+          <p class="muted">wybierz powłokę u góry · <b class="c-acc">Ctrl+Shift+T</b> nowa karta domyślnej powłoki</p>
+        </div>
+      </div>
+      <div class="pf"><span id="pt-st" class="trunc">—</span><span class="muted hide-s">zaznacz = kopiuj · PPM = wklej · Ctrl+Shift+C/V · Ctrl+Tab · Ctrl+Shift+T/W</span></div>
     </section>
   </main>
 
@@ -431,5 +457,6 @@
 <script src="extras.js"></script>
 <script src="md5.js"></script>
 <script src="cyber.js"></script>
+<script src="local.js"></script>
 </body>
 </html>

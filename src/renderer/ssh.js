@@ -13,9 +13,9 @@
 
   // ================================================================ views
   function setView(v) {
-    if (!['dash', 'ssh', 'cyber'].includes(v)) v = 'dash';
+    if (!['dash', 'ssh', 'cyber', 'term'].includes(v)) v = 'dash';
     const ssh = v === 'ssh';
-    ['dash', 'ssh', 'cyber'].forEach((x) => { $('#view-' + x).hidden = x !== v; });
+    ['dash', 'ssh', 'cyber', 'term'].forEach((x) => { $('#view-' + x).hidden = x !== v; });
     window.dispatchEvent(new CustomEvent('h3x-view', { detail: v }));
     document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
     store.set('view', v);
@@ -224,6 +224,7 @@
     };
   }
   window.addEventListener('h3x-theme', () => { tabs.forEach((t) => { t.term.options.theme = termTheme(); }); });
+  window.h3xTermTheme = termTheme;
 
   function fitActive() {
     const t = activeTab(); if (!t || $('#view-ssh').hidden) return;
@@ -346,7 +347,7 @@
       if (e.ctrlKey && e.key === 'Tab') { cycleTab(e.shiftKey ? -1 : 1); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyW') { closeTab(t.tid); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyF') { window.toggleSftp?.(); return false; }
-      if (e.ctrlKey && !e.shiftKey && (e.key === '1' || e.key === '2' || e.key === '3')) return false;
+      if (e.ctrlKey && !e.shiftKey && ['1', '2', '3', '4'].includes(e.key)) return false;
       return true;
     });
     activate(t.tid);
@@ -421,6 +422,51 @@
   }
   $('#term-fs-up').onclick = () => { termFs = Math.min(28, termFs + 1); applyTermFs(); };
   $('#term-fs-down').onclick = () => { termFs = Math.max(9, termFs - 1); applyTermFs(); };
+
+  // ================================================================ server stats bar
+  const statsEl = $('#srv-stats');
+  let statsOn = store.get('sshStats', '1') === '1';
+  const human = (n) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : Math.round(n)) + ' ' + u[i]; };
+  const lvl = (p) => (p >= 90 ? 'crit' : p >= 75 ? 'warn' : '');
+  const meter = (label, pct, text, title = '') => `<span class="m ${lvl(pct)}" title="${esc(title)}"><span class="k">${label}</span><span class="mini"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span><b>${text}</b></span>`;
+  const statsCache = new Map();
+  function upStr(s) { const d = Math.floor(s / 86400); const h = Math.floor(s / 3600) % 24; const m = Math.floor(s / 60) % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; }
+  function renderStats() {
+    const t = activeTab();
+    $('#stats-toggle').classList.toggle('on', statsOn);
+    $('#stats-toggle').setAttribute('aria-pressed', String(statsOn));
+    if (!statsOn || !t || t.state !== 'ready') { statsEl.hidden = true; return; }
+    const st = statsCache.get(t.connId);
+    statsEl.hidden = false;
+    if (!st) { statsEl.innerHTML = '<span class="k">statystyki: pobieranie…</span>'; return; }
+    if (st.error) { statsEl.innerHTML = `<span class="k">statystyki: ${esc(st.error)}</span>`; return; }
+    const memPct = st.mem.total ? (st.mem.used / st.mem.total) * 100 : 0;
+    const parts = [
+      st.cpu != null ? meter('CPU', st.cpu, st.cpu + '%', st.cores ? `${st.cores} rdzeni` : '') : '<span class="m"><span class="k">CPU</span><b>…</b></span>',
+      `<span class="m ${st.cores && st.load[0] > st.cores ? 'warn' : ''}"><span class="k">LOAD</span><b>${st.load.map((x) => x.toFixed(2)).join(' ')}</b></span>`,
+      meter('RAM', memPct, `${human(st.mem.used)}/${human(st.mem.total)}`),
+      st.swap.total ? meter('SWAP', (st.swap.used / st.swap.total) * 100, human(st.swap.used)) : '',
+      ...st.disks.map((d) => meter(d.mount === '/' ? 'DISK /' : d.mount.length > 14 ? '…' + d.mount.slice(-12) : d.mount, d.pct, d.pct + '%', `${d.fs}: ${human(d.used)} z ${human(d.size)}`)),
+      st.net ? `<span class="m"><span class="k">NET</span><b>↓${human(st.net.rx)}/s ↑${human(st.net.tx)}/s</b></span>` : '',
+      `<span class="m"><span class="k">UP</span><b>${upStr(st.uptime)}</b></span>`,
+      `<span class="os">${esc(st.host)} · ${esc(st.os)}</span>`
+    ];
+    statsEl.innerHTML = parts.join('');
+  }
+  let statsBusy = false;
+  async function pollStats() {
+    const t = activeTab();
+    if (statsBusy || !statsOn || !t || t.state !== 'ready' || $('#view-ssh').hidden || document.hidden) return renderStats();
+    statsBusy = true;
+    const connId = t.connId;
+    const r = await hx.ssh.stats(connId);
+    statsBusy = false;
+    statsCache.set(connId, r);
+    renderStats();
+  }
+  $('#stats-toggle').onclick = () => { statsOn = !statsOn; store.set('sshStats', statsOn ? '1' : '0'); renderStats(); pollStats(); requestAnimationFrame(fitActive); };
+  window.addEventListener('ssh-active', () => { renderStats(); pollStats(); requestAnimationFrame(fitActive); });
+  setInterval(pollStats, 4000);
 
   hx.ssh.encryption().then((ok) => {
     const el = $('#ssh-enc');

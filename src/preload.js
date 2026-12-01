@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('hx', {
     write: (connId, data) => ipcRenderer.send('ssh:write', connId, data),
     resize: (connId, cols, rows) => ipcRenderer.send('ssh:resize', connId, cols, rows),
     close: (connId) => ipcRenderer.invoke('ssh:close', connId),
+    stats: (connId) => ipcRenderer.invoke('ssh:stats', connId),
     onData: on('ssh:data'),
     onStatus: on('ssh:status'),
     onOpen: on('ssh:open')
@@ -87,6 +88,15 @@ contextBridge.exposeInMainWorld('hx', {
     onProgress: on('sftp:progress'),
     onSynced: on('sftp:synced'),
     onMenu: on('sftp:menu-action')
+  },
+  pty: {
+    shells: () => ipcRenderer.invoke('pty:shells'),
+    spawn: (shellId, cols, rows) => ipcRenderer.invoke('pty:spawn', shellId, cols, rows),
+    write: (id, data) => ipcRenderer.send('pty:write', id, data),
+    resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
+    kill: (id) => ipcRenderer.invoke('pty:kill', id),
+    onData: on('pty:data'),
+    onExit: on('pty:exit')
   },
   zoom: { set: (z) => ipcRenderer.invoke('zoom:set', z), onChanged: on('zoom:changed') },
   openExternal: (url) => ipcRenderer.invoke('open:external', url),

@@ -1,7 +1,7 @@
 {
   "name": "h3xde5k",
   "productName": "H3XDE5K",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "H3XDE5K // niezbędnik — notatki Markdown, pogoda, RSS, IP, speedtest i skróty do programów",
   "main": "src/main.js",
   "author": "H3XDE5K",
@@ -21,7 +21,13 @@
       "!node_modules/cpu-features/**",
       "!node_modules/nan/**",
       "!node_modules/ssh2/lib/protocol/crypto/build/**",
-      "!node_modules/ssh2/lib/protocol/crypto/src/**"
+      "!node_modules/ssh2/lib/protocol/crypto/src/**",
+      "!node_modules/node-pty/{src,deps,third_party,scripts,typings}/**",
+      "!node_modules/node-pty/binding.gyp",
+      "!node_modules/node-pty/prebuilds/{darwin-arm64,darwin-x64,win32-arm64}/**",
+      "!node_modules/node-pty/**/*.pdb",
+      "!node_modules/node-pty/build/**",
+      "!node_modules/node-pty/node_modules/**"
     ],
     "directories": {
       "output": "dist"
@@ -42,10 +48,14 @@
     },
     "afterPack": "build/afterPack.js",
     "publish": null,
-    "npmRebuild": false
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ]
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.7",
+    "node-pty": "^1.1.0",
     "ssh2": "^1.17.0"
   },
   "devDependencies": {

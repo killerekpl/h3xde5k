@@ -646,7 +646,7 @@ async function loadNotes() {
 document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   // view switching works everywhere, also inside a terminal
-  if (e.ctrlKey && !e.shiftKey && !e.altKey && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); window.setView?.({ 1: 'dash', 2: 'ssh', 3: 'cyber' }[e.key]); return; }
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); window.setView?.({ 1: 'dash', 2: 'ssh', 3: 'term', 4: 'cyber' }[e.key]); return; }
   // everything else belongs to the terminal when it has focus
   if (e.target.closest?.('.xterm') || e.target.closest?.('.modal-bg') || e.target.closest?.('.sftp') || e.target.closest?.('.cyberv')) { if (e.key === 'Escape' && e.target.closest?.('.modal-bg')) { /* handled by dialogs */ } return; }
   if (e.key === 'Escape') { closePop(); if (!modal.hidden) closeModal(); else if (lnEditing) setLnEditing(false); return; }

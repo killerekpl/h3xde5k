@@ -423,6 +423,71 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
   });
   app.on('before-quit', () => { for (const w of watchers.values()) { try { w.close(); } catch { /* ignore */ } } });
 
+  // ================================================================ server stats (Linux, read-only, via exec)
+  const STATS_CMD = [
+    'export LC_ALL=C',
+    'echo @@load; cat /proc/loadavg',
+    'echo @@cpu; head -1 /proc/stat; nproc 2>/dev/null',
+    'echo @@mem; grep -E "^(MemTotal|MemAvailable|SwapTotal|SwapFree):" /proc/meminfo',
+    'echo @@disk; df -P -k -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs 2>/dev/null | tail -n +2',
+    'echo @@up; cat /proc/uptime',
+    'echo @@net; tail -n +3 /proc/net/dev',
+    'echo @@os; hostname; (. /etc/os-release 2>/dev/null; echo "$PRETTY_NAME"); uname -sr',
+    'echo @@end'
+  ].join('; ');
+  function execOut(client, cmd, timeoutMs = 8000) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+      client.exec(cmd, (err, stream) => {
+        if (err) { clearTimeout(t); return reject(err); }
+        let out = '';
+        stream.on('data', (d) => { out += d; });
+        stream.stderr.on('data', () => {});
+        stream.on('close', () => { clearTimeout(t); resolve(out); });
+      });
+    });
+  }
+  const prevStats = new Map(); // connId -> { cpu:[idle,total], net:{rx,tx}, at }
+  async function serverStats(connId) {
+    const c = conns.get(connId);
+    if (!c) return { error: 'Brak połączenia' };
+    const raw = await execOut(c.client, STATS_CMD);
+    if (!raw.includes('@@end') || !raw.includes('@@load')) return { error: 'Statystyki dostępne tylko dla serwerów Linux' };
+    const sec = {};
+    let cur = null;
+    for (const line of raw.split('\n')) {
+      const m = line.match(/^@@(\w+)/);
+      if (m) { cur = m[1]; sec[cur] = []; } else if (cur && line.trim()) sec[cur].push(line.trim());
+    }
+    const now = Date.now();
+    const prev = prevStats.get(connId);
+    const out = {};
+    const ld = (sec.load?.[0] || '').split(/\s+/);
+    out.load = ld.slice(0, 3).map(Number);
+    const cpuF = (sec.cpu?.[0] || '').split(/\s+/).slice(1).map(Number);
+    out.cores = Number(sec.cpu?.[1]) || null;
+    const idle = (cpuF[3] || 0) + (cpuF[4] || 0); const total = cpuF.slice(0, 8).reduce((a, b) => a + b, 0);
+    if (prev?.cpu && total > prev.cpu[1]) out.cpu = Math.max(0, Math.min(100, Math.round(100 * (1 - (idle - prev.cpu[0]) / (total - prev.cpu[1])))));
+    const mem = Object.fromEntries((sec.mem || []).map((l) => { const [k, v] = l.split(/:\s+/); return [k, Number(v.split(' ')[0]) * 1024]; }));
+    out.mem = { total: mem.MemTotal || 0, used: (mem.MemTotal || 0) - (mem.MemAvailable || 0) };
+    out.swap = { total: mem.SwapTotal || 0, used: (mem.SwapTotal || 0) - (mem.SwapFree || 0) };
+    out.disks = (sec.disk || []).map((l) => {
+      const f = l.split(/\s+/);
+      return { fs: f[0], size: Number(f[1]) * 1024, used: Number(f[2]) * 1024, pct: parseInt(f[4], 10) || 0, mount: f.slice(5).join(' ') };
+    }).filter((d) => d.size > 0 && !/^\/(boot|snap|run)(\/|$)/.test(d.mount)).sort((a, b) => b.pct - a.pct).slice(0, 4);
+    out.uptime = Number((sec.up?.[0] || '0').split(' ')[0]);
+    let rx = 0; let tx = 0;
+    for (const l of sec.net || []) {
+      const [ifc, rest] = l.split(':'); if (!rest || /^(lo|docker|veth|br-|virbr)/.test(ifc.trim())) continue;
+      const f = rest.trim().split(/\s+/).map(Number); rx += f[0] || 0; tx += f[8] || 0;
+    }
+    if (prev?.net && now > prev.at) { const dt = (now - prev.at) / 1000; out.net = { rx: Math.max(0, (rx - prev.net.rx) / dt), tx: Math.max(0, (tx - prev.net.tx) / dt) }; }
+    out.host = sec.os?.[0] || ''; out.os = sec.os?.[1] || sec.os?.[2] || '';
+    prevStats.set(connId, { cpu: [idle, total], net: { rx, tx }, at: now });
+    return out;
+  }
+  ipcMain.handle('ssh:stats', async (_e, connId) => { try { return await serverStats(connId); } catch (e) { return { error: String(e.message || e) }; } });
+
   return {
     sessionName: (id) => sessions.find((x) => x.id === id)?.name || null,
     activeCount: () => conns.size

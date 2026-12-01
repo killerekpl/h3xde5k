@@ -530,3 +530,20 @@ main[hidden]{display:none !important}
 .cv .more a{color:var(--acc);margin-right:10px;word-break:break-all}
 .sev-CRITICAL{--sevc:#ff4458} .sev-HIGH{--sevc:#ff8a3d} .sev-MEDIUM{--sevc:#ffd23d} .sev-LOW{--sevc:#4db2ff} .sev-NONE{--sevc:#6f8c81}
 @media (max-width:1300px){ .cyberv{grid-template-columns:1fr 1fr} .tbx-nav{width:120px} }
+
+/* ================================================================ server stats + local terminal */
+.srv-stats{display:flex;align-items:center;gap:16px;min-height:28px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:11.5px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.srv-stats[hidden]{display:none}
+.srv-stats .m{display:flex;align-items:center;gap:6px}
+.srv-stats .k{color:var(--muted)}
+.srv-stats b{color:var(--text-hi);font-weight:500}
+.srv-stats .mini{width:46px;height:5px;background:var(--hover);border:1px solid var(--line);position:relative}
+.srv-stats .mini i{position:absolute;inset:0 auto 0 0;background:var(--acc)}
+.srv-stats .warn i{background:var(--warn)} .srv-stats .warn b{color:var(--warn)}
+.srv-stats .crit i{background:#ff4458} .srv-stats .crit b{color:#ff4458}
+.srv-stats .os{margin-left:auto;color:var(--muted)}
+.termv{flex:1;min-height:0;padding:8px;display:flex}
+.term-main{flex:1;min-width:0}
+.pt-new{display:flex;gap:4px;flex-shrink:0}
+.pt-new button{height:26px;padding:0 8px;background:transparent;border:1px dashed var(--line-strong);color:var(--muted2);font-size:10.5px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.pt-new button:hover{border-style:solid;border-color:var(--acc);color:var(--acc)}

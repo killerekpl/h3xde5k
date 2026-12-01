@@ -8,13 +8,15 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
   - weryfikacja klucza serwera (known_hosts) z ostrzeżeniem, gdy klucz się zmieni;
   - szybkie połączenie `user@host:port`, komenda startowa, keepalive, ponowne łączenie Enterem;
   - przypinanie sesji do paska skrótów (`Alt+1…9`).
+- **Statystyki serwera** (przycisk `STATY` nad terminalem SSH): CPU, load, RAM, swap, najbardziej zapełnione dyski, ruch sieciowy, uptime i system, odświeżane co 4 s przez osobny kanał SSH, bez instalowania czegokolwiek na serwerze (Linux).
+- **Lokalny terminal** (zakładka TERMINAL, `Ctrl+3`): karty z PowerShellem 7, Windows PowerShell, cmd, każdą dystrybucją WSL i Git Bash (wykrywane automatycznie); `Ctrl+Shift+T` nowa karta, `Ctrl+Shift+W` zamknij, Ctrl+C kopiuje zaznaczenie (bez zaznaczenia przerywa jak zwykle).
 - **SFTP** (przycisk `SFTP` albo `Ctrl+Shift+F` w terminalu): panel plików obok terminala:
   - przeglądanie, sortowanie, ukryte pliki, linki symboliczne, zaznaczanie wielu plików (Ctrl/Shift);
   - wysyłanie plików i folderów (także przeciąganiem z Eksploratora, również na konkretny folder), pobieranie z postępem i prędkością;
   - nowy folder/plik, zmiana nazwy (F2), chmod, usuwanie (Del, także całych folderów);
   - edycja plików z serwera w H3XDE5K (Ctrl+S zapisuje na serwer) albo „Otwórz w programie”: zapisane zmiany wracają na serwer automatycznie;
   - „cd tutaj w terminalu” i podążanie za katalogiem terminala (dla powłok wysyłających OSC 7).
-- **Zakładka CYBER** (`Ctrl+3`):
+- **Zakładka CYBER** (`Ctrl+4`):
   - **toolbox offline**: Base64/Base64URL/Hex/URL/HTML/ROT13/binarnie, hashe MD5/SHA-1/SHA-256/384/512 (tekst lub upuszczony plik, porównywanie), dekoder JWT (status ważności, bez weryfikacji podpisu), konwerter timestampów, kalkulator podsieci CIDR z podziałem, generator haseł (entropia) i UUID v4;
   - **obserwator CVE**: nowe podatności z NVD i lista aktywnie wykorzystywanych CISA KEV, filtrowane po Twoich słowach kluczowych, z oceną CVSS, oznaczeniem ransomware, licznikiem na zakładce i powiadomieniem o nowych krytycznych.
 - **Skróty do programów.** Pasek u góry: VMware, MobaXterm, PowerShell, cokolwiek chcesz. `+ DODAJ` albo przeciągnij plik `.exe` / `.lnk` na pasek. Prawy klik pozwala edytować, przesunąć albo usunąć skrót. `Alt+1…9` uruchamia skrót z klawiatury.
@@ -41,7 +43,7 @@ Plik nie jest podpisany, więc Windows SmartScreen może go zatrzymać. Wtedy wy
 | Sesje SSH / znane hosty | `%APPDATA%\H3XDE5K\ssh-sessions.json`, `ssh-known-hosts.json` (hasła: `ssh-secrets.json`, zaszyfrowane DPAPI) |
 
 ## Skróty klawiszowe
-`Ctrl+1` / `Ctrl+2` dashboard / SSH · w terminalu: zaznacz = kopiuj, PPM = wklej, `Ctrl+Shift+C/V`, `Ctrl+Tab` następna zakładka, `Ctrl+Shift+W` zamknij · `Ctrl+N` nowa notatka · `Ctrl+S` zapisz · `Ctrl+M` WYSIWYG/Markdown · `Ctrl+T` speedtest · `F5` odśwież · `Alt+1…9` programy z paska · `Ctrl + / − / 0` skala
+`Ctrl+1` dashboard · `Ctrl+2` SSH · `Ctrl+3` terminal · `Ctrl+4` cyber · w terminalu: zaznacz = kopiuj, PPM = wklej, `Ctrl+Shift+C/V`, `Ctrl+Tab` następna zakładka, `Ctrl+Shift+W` zamknij · `Ctrl+N` nowa notatka · `Ctrl+S` zapisz · `Ctrl+M` WYSIWYG/Markdown · `Ctrl+T` speedtest · `F5` odśwież · `Alt+1…9` programy z paska · `Ctrl + / − / 0` skala
 
 ## Rozwój
 ```
