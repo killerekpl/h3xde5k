@@ -648,7 +648,7 @@ document.addEventListener('keydown', (e) => {
   // view switching works everywhere, also inside a terminal
   if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2')) { e.preventDefault(); e.stopPropagation(); window.setView?.(e.key === '1' ? 'dash' : 'ssh'); return; }
   // everything else belongs to the terminal when it has focus
-  if (e.target.closest?.('.xterm') || e.target.closest?.('.modal-bg')) { if (e.key === 'Escape' && e.target.closest?.('.modal-bg')) { /* handled by dialogs */ } return; }
+  if (e.target.closest?.('.xterm') || e.target.closest?.('.modal-bg') || e.target.closest?.('.sftp')) { if (e.key === 'Escape' && e.target.closest?.('.modal-bg')) { /* handled by dialogs */ } return; }
   if (e.key === 'Escape') { closePop(); if (!modal.hidden) closeModal(); else if (lnEditing) setLnEditing(false); return; }
   if (e.altKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) {
     const l = launchers[Number(e.key) - 1];

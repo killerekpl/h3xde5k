@@ -8,6 +8,12 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
   - weryfikacja klucza serwera (known_hosts) z ostrzeżeniem, gdy klucz się zmieni;
   - szybkie połączenie `user@host:port`, komenda startowa, keepalive, ponowne łączenie Enterem;
   - przypinanie sesji do paska skrótów (`Alt+1…9`).
+- **SFTP** (przycisk `SFTP` albo `Ctrl+Shift+F` w terminalu): panel plików obok terminala:
+  - przeglądanie, sortowanie, ukryte pliki, linki symboliczne, zaznaczanie wielu plików (Ctrl/Shift);
+  - wysyłanie plików i folderów (także przeciąganiem z Eksploratora, również na konkretny folder), pobieranie z postępem i prędkością;
+  - nowy folder/plik, zmiana nazwy (F2), chmod, usuwanie (Del, także całych folderów);
+  - edycja plików z serwera w H3XDE5K (Ctrl+S zapisuje na serwer) albo „Otwórz w programie”: zapisane zmiany wracają na serwer automatycznie;
+  - „cd tutaj w terminalu” i podążanie za katalogiem terminala (dla powłok wysyłających OSC 7).
 - **Skróty do programów.** Pasek u góry: VMware, MobaXterm, PowerShell, cokolwiek chcesz. `+ DODAJ` albo przeciągnij plik `.exe` / `.lnk` na pasek. Prawy klik pozwala edytować, przesunąć albo usunąć skrót. `Alt+1…9` uruchamia skrót z klawiatury.
 - **Notatki z formatowaniem.** Tryb **WYSIWYG** pokazuje pogrubienie, nagłówki, linie, listy, checkboxy, tabele, cytaty i kod tak, jak będą wyglądać. Tryb **MARKDOWN** pokazuje surowy tekst. `A− / A+` zmienia rozmiar czcionki. Notatki to zwykłe pliki `.md` w `Dokumenty\H3XDE5K\notes`.
 - **Pogoda dla Wrocławia** z Open-Meteo: stan bieżący, kolejne godziny i prognoza na 7 dni.

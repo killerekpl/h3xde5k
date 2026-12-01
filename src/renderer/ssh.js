@@ -256,6 +256,11 @@
   }
   setInterval(() => { if (!$('#view-ssh').hidden) renderStatus(); }, 1000);
 
+  const emitActive = () => window.dispatchEvent(new CustomEvent('ssh-active', { detail: activeTab() || null }));
+  window.sshBridge = {
+    activeTab: () => activeTab() || null,
+    sendToTerminal: (text) => { const t = activeTab(); if (t?.connId && t.state === 'ready') { hx.ssh.write(t.connId, text); t.term.focus(); } }
+  };
   function activate(tid) {
     activeTid = tid;
     tabs.forEach((t) => { t.el.hidden = t.tid !== tid; });
@@ -263,6 +268,7 @@
     requestAnimationFrame(() => { fitActive(); activeTab()?.term.focus(); });
     const t = activeTab();
     if (t) setCmd(`ssh ${t.label}`);
+    emitActive();
   }
   async function closeTab(tid) {
     const i = tabs.findIndex((t) => t.tid === tid); if (i < 0) return;
@@ -272,7 +278,7 @@
     t.term.dispose(); t.el.remove();
     tabs.splice(i, 1);
     if (activeTid === tid) activeTid = tabs[Math.min(i, tabs.length - 1)]?.tid ?? null;
-    if (activeTid) activate(activeTid); else renderTabs();
+    if (activeTid) activate(activeTid); else { renderTabs(); emitActive(); }
   }
   $('#ssh-tabs').addEventListener('click', (e) => {
     const c = e.target.closest('[data-close]');
@@ -324,6 +330,11 @@
       if (t.state === 'ready' && t.connId) hx.ssh.write(t.connId, d);
       else if (t.state === 'closed' && (d === '\r' || d === ' ')) connectTab(t);
     });
+    // OSC 7 (file://host/path) — shells that report their cwd let SFTP follow the terminal
+    term.parser.registerOscHandler(7, (data) => {
+      try { const u = new URL(data); t.cwd = decodeURIComponent(u.pathname); window.dispatchEvent(new CustomEvent('ssh-cwd', { detail: { tid: t.tid, cwd: t.cwd } })); } catch { /* ignore */ }
+      return true;
+    });
     term.onResize(({ cols, rows }) => { if (t.connId) hx.ssh.resize(t.connId, cols, rows); });
     term.onSelectionChange(() => { if (term.hasSelection()) navigator.clipboard.writeText(term.getSelection()).catch(() => {}); });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); paste(t); });
@@ -333,6 +344,7 @@
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyV') { paste(t); return false; }
       if (e.ctrlKey && e.key === 'Tab') { cycleTab(e.shiftKey ? -1 : 1); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyW') { closeTab(t.tid); return false; }
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyF') { window.toggleSftp?.(); return false; }
       if (e.ctrlKey && !e.shiftKey && (e.key === '1' || e.key === '2')) return false;
       return true;
     });
@@ -362,6 +374,7 @@
     }
     t.connId = r.connId; t.fp = r.fingerprint; t.state = 'ready'; t.since = Date.now();
     renderTabs();
+    if (t.tid === activeTid) emitActive();
     fitActive();
     hx.ssh.resize(t.connId, t.term.cols, t.term.rows);
     if (t.tid === activeTid) t.term.focus();
@@ -377,6 +390,7 @@
       t.state = 'closed'; t.connId = null;
       if (was === 'ready') t.term.writeln(`\r\n\x1b[33m[rozłączono: ${message}] Enter = połącz ponownie\x1b[0m`);
       renderTabs();
+      if (t.tid === activeTid) emitActive();
     }
   });
   hx.ssh.onOpen((id) => { const s = sessions.find((x) => x.id === id); if (s) openSession(id); else loadSessions().then(() => openSession(id)); });

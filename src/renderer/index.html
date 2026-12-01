@@ -187,10 +187,12 @@
           <label class="sr" for="ssh-quick-in">Szybkie połączenie</label>
           <input type="text" id="ssh-quick-in" placeholder="user@host[:port]" spellcheck="false">
         </form>
+        <button type="button" class="tab" id="sftp-toggle" aria-pressed="false" title="Panel plików SFTP (Ctrl+Shift+F)">SFTP</button>
         <button type="button" class="icon-btn" id="term-fs-down" aria-label="Mniejsza czcionka terminala" title="Mniejsza czcionka">A−</button>
         <button type="button" class="icon-btn" id="term-fs-up" aria-label="Większa czcionka terminala" title="Większa czcionka">A+</button>
       </div>
-      <div class="ssh-terms" id="ssh-terms">
+      <div class="ssh-body">
+        <div class="ssh-terms" id="ssh-terms">
         <div class="ssh-empty" id="ssh-empty">
           <pre class="ascii" aria-hidden="true">
  ██╗  ██╗██████╗ ██╗  ██╗
@@ -202,6 +204,31 @@
           <p>&gt; brak aktywnych połączeń</p>
           <p class="muted">podwójny klik na sesji z listy · <b class="c-acc">+</b> nowa sesja · albo wpisz <b class="c-acc">user@host</b> w polu „ssh” u góry</p>
         </div>
+      </div>
+        <div class="sftp-split" id="sftp-split" title="przeciągnij, aby zmienić szerokość" hidden></div>
+        <aside class="sftp" id="sftp" hidden aria-label="Pliki SFTP">
+          <div class="sftp-head">
+            <button type="button" class="icon-btn" id="sf-up" aria-label="Katalog wyżej" title="Wyżej (Backspace)">↑</button>
+            <button type="button" class="icon-btn" id="sf-home" aria-label="Katalog domowy" title="Katalog domowy">~</button>
+            <form id="sf-path-form" class="sf-path"><label class="sr" for="sf-path">Ścieżka</label><input type="text" id="sf-path" spellcheck="false" placeholder="/"></form>
+            <button type="button" class="icon-btn" id="sf-refresh" aria-label="Odśwież" title="Odśwież (F5)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><polyline points="21 3 21 9 15 9"/></svg></button>
+          </div>
+          <div class="sftp-tools">
+            <button type="button" class="sf-btn" id="sf-upload" title="Wyślij pliki (albo przeciągnij je tutaj z Eksploratora)">⬆ WYŚLIJ</button>
+            <button type="button" class="sf-btn" id="sf-download" title="Pobierz zaznaczone (Ctrl+D)">⬇ POBIERZ</button>
+            <button type="button" class="sf-btn" id="sf-mkdir" title="Nowy folder">+ FOLDER</button>
+            <button type="button" class="sf-btn" id="sf-more" title="Więcej akcji" aria-haspopup="menu">⋯</button>
+            <span class="grow"></span>
+            <label class="check sm" title="Pokaż pliki ukryte (.*)"><input type="checkbox" id="sf-hidden"> .ukryte</label>
+            <label class="check sm" title="Podążaj za katalogiem terminala (gdy powłoka wysyła OSC 7)"><input type="checkbox" id="sf-follow" checked> ⇆ term</label>
+          </div>
+          <div class="sf-cols">
+            <button type="button" data-sort="name">NAZWA</button><button type="button" data-sort="size">ROZMIAR</button><button type="button" data-sort="mtime">ZMIENIONO</button><span>PRAWA</span>
+          </div>
+          <div class="sf-list scroll" id="sf-list" tabindex="0"></div>
+          <div class="sf-xfers scroll" id="sf-xfers"></div>
+          <div class="pf"><span id="sf-st" class="trunc">—</span><span id="sf-sel"></span></div>
+        </aside>
       </div>
       <div class="pf"><span id="ssh-st" class="trunc">—</span><span class="muted hide-s">zaznacz = kopiuj · PPM = wklej · Ctrl+Shift+C/V · Ctrl+Tab zakładki</span></div>
     </section>
@@ -274,6 +301,38 @@
     </form>
   </div>
 
+
+  <!-- generic input dialog -->
+  <div class="modal-bg" id="ask-modal" hidden>
+    <form class="modal" id="ask-form" autocomplete="off">
+      <div class="ph"><span class="ph-title" id="ask-title">// PYTANIE</span></div>
+      <div class="modal-body">
+        <label class="field"><span id="ask-label">Wartość</span><input type="text" id="ask-in" spellcheck="false"></label>
+        <p class="muted small" id="ask-hint"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-ghost" id="ask-cancel">ANULUJ</button>
+        <button type="submit" class="btn-primary sm" id="ask-ok">OK</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- remote file editor -->
+  <div class="modal-bg" id="fe-modal" hidden>
+    <div class="modal fe" role="dialog" aria-labelledby="fe-title">
+      <div class="ph">
+        <span class="ph-title trunc" id="fe-title">// EDYCJA</span>
+        <span class="ph-meta"><span id="fe-state"></span>
+          <button type="button" class="btn-primary sm" id="fe-save">ZAPISZ (Ctrl+S)</button>
+          <button type="button" class="icon-btn" id="fe-close" aria-label="Zamknij edytor">✕</button>
+        </span>
+      </div>
+      <label class="sr" for="fe-ta">Treść pliku</label>
+      <textarea id="fe-ta" class="scroll" spellcheck="false" wrap="off"></textarea>
+      <div class="pf"><span id="fe-info">—</span><span>Tab = 2 spacje · Esc zamyka</span></div>
+    </div>
+  </div>
+
   <!-- password / passphrase prompt -->
   <div class="modal-bg" id="pw-modal" hidden>
     <form class="modal" id="pw-form" autocomplete="off">
@@ -297,5 +356,6 @@
 <script src="vendor/addon-web-links.js"></script>
 <script src="app.js"></script>
 <script src="ssh.js"></script>
+<script src="sftp.js"></script>
 </body>
 </html>

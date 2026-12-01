@@ -65,6 +65,25 @@ contextBridge.exposeInMainWorld('hx', {
     onStatus: on('ssh:status'),
     onOpen: on('ssh:open')
   },
+  sftp: {
+    list: (c, d) => ipcRenderer.invoke('sftp:list', c, d),
+    mkdir: (c, t) => ipcRenderer.invoke('sftp:mkdir', c, t),
+    touch: (c, t) => ipcRenderer.invoke('sftp:touch', c, t),
+    rename: (c, a, b) => ipcRenderer.invoke('sftp:rename', c, a, b),
+    remove: (c, ts) => ipcRenderer.invoke('sftp:delete', c, ts),
+    chmod: (c, ts, m) => ipcRenderer.invoke('sftp:chmod', c, ts, m),
+    readText: (c, t) => ipcRenderer.invoke('sftp:readText', c, t),
+    writeText: (c, t, x) => ipcRenderer.invoke('sftp:writeText', c, t, x),
+    download: (c, rs, dir) => ipcRenderer.invoke('sftp:download', c, rs, dir),
+    upload: (c, ls, dir) => ipcRenderer.invoke('sftp:upload', c, ls, dir),
+    pickUpload: (folders) => ipcRenderer.invoke('sftp:pickUpload', !!folders),
+    openExternal: (c, t) => ipcRenderer.invoke('sftp:openExternal', c, t),
+    showLocal: (dir) => ipcRenderer.invoke('sftp:showLocal', dir),
+    menu: (token, items) => ipcRenderer.invoke('sftp:menu', token, items),
+    onProgress: on('sftp:progress'),
+    onSynced: on('sftp:synced'),
+    onMenu: on('sftp:menu-action')
+  },
   zoom: { set: (z) => ipcRenderer.invoke('zoom:set', z), onChanged: on('zoom:changed') },
   openExternal: (url) => ipcRenderer.invoke('open:external', url),
   settings: {

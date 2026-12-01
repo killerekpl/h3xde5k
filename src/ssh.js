@@ -1,7 +1,7 @@
 'use strict';
 // SSH module for the main process: saved sessions, encrypted secrets,
 // known_hosts verification and live shell connections (ssh2).
-const { ipcMain, dialog, safeStorage, app } = require('electron');
+const { ipcMain, dialog, safeStorage, app, shell, Menu } = require('electron');
 const { Client } = require('ssh2');
 const crypto = require('crypto');
 const path = require('path');
@@ -212,6 +212,216 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
   ipcMain.handle('ssh:encryption', () => canEncrypt());
 
   app.on('before-quit', () => { for (const c of conns.values()) { try { c.client.end(); } catch { /* ignore */ } } });
+
+  // ================================================================ SFTP
+  const posix = path.posix;
+  function sftpOf(connId) {
+    const c = conns.get(connId);
+    if (!c) return Promise.reject(new Error('Brak połączenia'));
+    if (c.sftp) return Promise.resolve(c.sftp);
+    if (c.sftpP) return c.sftpP;
+    c.sftpP = new Promise((resolve, reject) => {
+      c.client.sftp((err, sftp) => {
+        c.sftpP = null;
+        if (err) return reject(new Error('SFTP niedostępne na serwerze: ' + err.message));
+        c.sftp = sftp;
+        sftp.on('close', () => { c.sftp = null; });
+        resolve(sftp);
+      });
+    });
+    return c.sftpP;
+  }
+  const p = (fn) => new Promise((resolve, reject) => fn((err, v) => (err ? reject(err) : resolve(v))));
+  const isDir = (mode) => (mode & 0o170000) === 0o040000;
+  const isLink = (mode) => (mode & 0o170000) === 0o120000;
+  function permStr(mode) {
+    const t = isDir(mode) ? 'd' : isLink(mode) ? 'l' : '-';
+    const r = (m, s) => ((m & 4) ? 'r' : '-') + ((m & 2) ? 'w' : '-') + ((m & 1) ? (s ? 's' : 'x') : (s ? 'S' : '-'));
+    return t + r(mode >> 6 & 7, mode & 0o4000) + r(mode >> 3 & 7, mode & 0o2000) + r(mode & 7, false);
+  }
+  const errMsg = (e) => {
+    const m = String(e?.message || e);
+    if (/permission denied/i.test(m) || e?.code === 3) return 'Brak uprawnień';
+    if (/no such file/i.test(m) || e?.code === 2) return 'Nie ma takiego pliku/katalogu';
+    return m;
+  };
+  const wrap = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { return { error: errMsg(e) }; } };
+
+  async function list(connId, dir) {
+    const sftp = await sftpOf(connId);
+    const real = await p((cb) => sftp.realpath(dir || '.', cb));
+    const raw = await p((cb) => sftp.readdir(real, cb));
+    const entries = await Promise.all(raw.map(async (e) => {
+      let mode = e.attrs.mode; let target = null; let linkDir = false;
+      if (isLink(mode)) {
+        try { target = await p((cb) => sftp.readlink(posix.join(real, e.filename), cb)); } catch { /* ignore */ }
+        try { const st = await p((cb) => sftp.stat(posix.join(real, e.filename), cb)); linkDir = isDir(st.mode); } catch { /* broken link */ }
+      }
+      return {
+        name: e.filename,
+        type: isDir(mode) ? 'd' : isLink(mode) ? (linkDir ? 'ld' : 'l') : 'f',
+        size: e.attrs.size, mtime: e.attrs.mtime * 1000, mode: mode & 0o7777, perms: permStr(mode), target
+      };
+    }));
+    return { path: real, entries };
+  }
+
+  async function removeRec(sftp, target) {
+    const st = await p((cb) => sftp.lstat(target, cb));
+    if (isDir(st.mode)) {
+      const items = await p((cb) => sftp.readdir(target, cb));
+      for (const it of items) await removeRec(sftp, posix.join(target, it.filename));
+      await p((cb) => sftp.rmdir(target, cb));
+    } else await p((cb) => sftp.unlink(target, cb));
+  }
+
+  // ---------------- transfers
+  let xferSeq = 0;
+  const progress = (x) => send('sftp:progress', x);
+  function fastGet(sftp, remote, local, onStep) { return p((cb) => sftp.fastGet(remote, local, { step: (done, _c, total) => onStep(done, total) }, cb)); }
+  function fastPut(sftp, local, remote, onStep) { return p((cb) => sftp.fastPut(local, remote, { step: (done, _c, total) => onStep(done, total) }, cb)); }
+
+  async function plannedDownload(sftp, remote, localDir, out) {
+    const st = await p((cb) => sftp.stat(remote, cb));
+    const local = path.join(localDir, posix.basename(remote));
+    if (isDir(st.mode)) {
+      out.push({ dir: true, local });
+      const items = await p((cb) => sftp.readdir(remote, cb));
+      for (const it of items) await plannedDownload(sftp, posix.join(remote, it.filename), local, out);
+    } else out.push({ remote, local, size: st.size });
+  }
+  function plannedUpload(local, remoteDir, out) {
+    const st = fs.statSync(local);
+    const remote = posix.join(remoteDir, path.basename(local));
+    if (st.isDirectory()) {
+      out.push({ dir: true, remote });
+      for (const f of fs.readdirSync(local)) plannedUpload(path.join(local, f), remote, out);
+    } else out.push({ local, remote, size: st.size });
+  }
+  async function runBatch(kind, label, plan, exec) {
+    const id = 'x' + (++xferSeq);
+    const files = plan.filter((x) => !x.dir);
+    const total = files.reduce((s, x) => s + (x.size || 0), 0);
+    let base = 0; const t0 = Date.now(); let last = 0;
+    progress({ id, kind, label, done: 0, total, files: files.length, state: 'run' });
+    try {
+      for (const item of plan) {
+        await exec(item, (done) => {
+          const now = Date.now();
+          if (now - last > 120) { last = now; progress({ id, kind, label, done: base + done, total, files: files.length, state: 'run', rate: (base + done) / Math.max(0.2, (now - t0) / 1000) }); }
+        });
+        if (!item.dir) base += item.size || 0;
+      }
+      progress({ id, kind, label, done: total, total, files: files.length, state: 'done', rate: total / Math.max(0.2, (Date.now() - t0) / 1000) });
+      return { ok: true, id };
+    } catch (e) {
+      progress({ id, kind, label, done: base, total, files: files.length, state: 'error', error: errMsg(e) });
+      return { error: errMsg(e) };
+    }
+  }
+
+  async function download(connId, remotes, localDir) {
+    const sftp = await sftpOf(connId);
+    if (!localDir) {
+      const r = await dialog.showOpenDialog(getWin(), { title: 'Pobierz do folderu', defaultPath: app.getPath('downloads'), properties: ['openDirectory', 'createDirectory'] });
+      if (r.canceled) return { canceled: true };
+      localDir = r.filePaths[0];
+    }
+    const plan = [];
+    for (const r of remotes) await plannedDownload(sftp, r, localDir, plan);
+    const label = remotes.length === 1 ? posix.basename(remotes[0]) : `${remotes.length} elementów`;
+    const res = await runBatch('down', label, plan, async (it, step) => {
+      if (it.dir) fs.mkdirSync(it.local, { recursive: true });
+      else await fastGet(sftp, it.remote, it.local, step);
+    });
+    if (res.ok) res.localDir = localDir;
+    return res;
+  }
+
+  async function upload(connId, locals, remoteDir) {
+    const sftp = await sftpOf(connId);
+    const existing = [];
+    for (const l of locals) {
+      try { await p((cb) => sftp.stat(posix.join(remoteDir, path.basename(l)), cb)); existing.push(path.basename(l)); } catch { /* not there */ }
+    }
+    if (existing.length) {
+      const r = await dialog.showMessageBox(getWin(), {
+        type: 'question', title: 'Pliki już istnieją',
+        message: `${existing.length} ${existing.length === 1 ? 'element już istnieje' : 'elementów już istnieje'} w ${remoteDir}`,
+        detail: existing.slice(0, 12).join('\n') + (existing.length > 12 ? '\n…' : ''),
+        buttons: ['Nadpisz', 'Anuluj'], defaultId: 0, cancelId: 1, noLink: true
+      });
+      if (r.response !== 0) return { canceled: true };
+    }
+    const plan = [];
+    for (const l of locals) plannedUpload(l, remoteDir, plan);
+    const label = locals.length === 1 ? path.basename(locals[0]) : `${locals.length} elementów`;
+    return runBatch('up', label, plan, async (it, step) => {
+      if (it.dir) { try { await p((cb) => sftp.mkdir(it.remote, cb)); } catch { /* exists */ } }
+      else await fastPut(sftp, it.local, it.remote, step);
+    });
+  }
+
+  // ---------------- edit with a local program (auto upload on save)
+  const watchers = new Map();
+  async function openExternal(connId, remote) {
+    const sftp = await sftpOf(connId);
+    const dir = path.join(app.getPath('temp'), 'h3xde5k-sftp', crypto.createHash('md5').update(connId + remote).digest('hex').slice(0, 10));
+    fs.mkdirSync(dir, { recursive: true });
+    const local = path.join(dir, posix.basename(remote));
+    await fastGet(sftp, remote, local, () => {});
+    watchers.get(local)?.close();
+    let timer = null; let lastMtime = fs.statSync(local).mtimeMs;
+    const w = fs.watch(local, () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const m = fs.statSync(local).mtimeMs;
+          if (m === lastMtime) return;
+          lastMtime = m;
+          const s2 = await sftpOf(connId);
+          await fastPut(s2, local, remote, () => {});
+          send('sftp:synced', { connId, remote, ok: true });
+        } catch (e) { send('sftp:synced', { connId, remote, error: errMsg(e) }); }
+      }, 400);
+    });
+    watchers.set(local, w);
+    const err = await shell.openPath(local);
+    return err ? { error: err } : { ok: true, local };
+  }
+
+  ipcMain.handle('sftp:list', wrap((_e, connId, dir) => list(connId, dir)));
+  ipcMain.handle('sftp:mkdir', wrap(async (_e, connId, target) => { const s = await sftpOf(connId); await p((cb) => s.mkdir(target, cb)); return { ok: true }; }));
+  ipcMain.handle('sftp:touch', wrap(async (_e, connId, target) => {
+    const s = await sftpOf(connId);
+    try { await p((cb) => s.stat(target, cb)); return { error: 'Plik już istnieje' }; } catch { /* ok */ }
+    await p((cb) => s.writeFile(target, '', cb)); return { ok: true };
+  }));
+  ipcMain.handle('sftp:rename', wrap(async (_e, connId, from, to) => { const s = await sftpOf(connId); await p((cb) => s.rename(from, to, cb)); return { ok: true }; }));
+  ipcMain.handle('sftp:delete', wrap(async (_e, connId, targets) => { const s = await sftpOf(connId); for (const t of targets) await removeRec(s, t); return { ok: true }; }));
+  ipcMain.handle('sftp:chmod', wrap(async (_e, connId, targets, mode) => { const s = await sftpOf(connId); for (const t of targets) await p((cb) => s.chmod(t, mode, cb)); return { ok: true }; }));
+  ipcMain.handle('sftp:readText', wrap(async (_e, connId, target) => {
+    const s = await sftpOf(connId);
+    const st = await p((cb) => s.stat(target, cb));
+    if (st.size > 3 * 1024 * 1024) return { error: 'Plik jest większy niż 3 MB — użyj „Otwórz w programie”' };
+    const buf = await p((cb) => s.readFile(target, cb));
+    if (buf.includes(0)) return { error: 'To wygląda na plik binarny — użyj „Pobierz” albo „Otwórz w programie”' };
+    return { text: buf.toString('utf8'), mode: st.mode & 0o7777 };
+  }));
+  ipcMain.handle('sftp:writeText', wrap(async (_e, connId, target, text) => { const s = await sftpOf(connId); await p((cb) => s.writeFile(target, Buffer.from(String(text), 'utf8'), cb)); return { ok: true }; }));
+  ipcMain.handle('sftp:download', wrap((_e, connId, remotes, localDir) => download(connId, remotes, localDir || null)));
+  ipcMain.handle('sftp:upload', wrap((_e, connId, locals, remoteDir) => upload(connId, locals, remoteDir)));
+  ipcMain.handle('sftp:pickUpload', async (_e, folders) => {
+    const r = await dialog.showOpenDialog(getWin(), { title: folders ? 'Wyślij folder' : 'Wyślij pliki', properties: folders ? ['openDirectory', 'multiSelections'] : ['openFile', 'multiSelections'] });
+    return r.canceled ? [] : r.filePaths;
+  });
+  ipcMain.handle('sftp:openExternal', wrap((_e, connId, remote) => openExternal(connId, remote)));
+  ipcMain.handle('sftp:showLocal', (_e, dir) => { if (dir) shell.openPath(dir); });
+  ipcMain.handle('sftp:menu', (_e, token, items) => {
+    const tpl = (items || []).map((it) => (it === '-' ? { type: 'separator' } : { label: String(it.label), enabled: it.enabled !== false, click: () => send('sftp:menu-action', { token, action: it.action }) }));
+    Menu.buildFromTemplate(tpl).popup({ window: getWin() });
+  });
+  app.on('before-quit', () => { for (const w of watchers.values()) { try { w.close(); } catch { /* ignore */ } } });
 
   return {
     sessionName: (id) => sessions.find((x) => x.id === id)?.name || null,
