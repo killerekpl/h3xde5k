@@ -5,7 +5,7 @@ const { ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = function setupExtras({ fetchWithTimeout, userDir }) {
+module.exports = function setupExtras({ fetchWithTimeout, userDir, getSettings = () => ({}) }) {
   const getJson = async (url) => {
     const r = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 15000);
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -138,6 +138,8 @@ module.exports = function setupExtras({ fetchWithTimeout, userDir }) {
   }
   ipcMain.handle('cve:get', async (_e, force, days) => { try { return await getCves(!!force, Math.max(1, Math.min(30, Number(days) || 7))); } catch (e) { return { error: String(e.message || e) }; } });
 
-  ipcMain.handle('imgw:get', async () => { try { return await imgwWarnings(); } catch (e) { return { error: String(e.message || e) }; } });
+  ipcMain.handle('imgw:get', async () => {
+    const region = /^\d{2}$/.test(getSettings().imgwRegion || '') ? getSettings().imgwRegion : '02';
+    try { return { ...(await imgwWarnings(region, region === '02' ? ['0264', '0223'] : [])), region }; } catch (e) { return { error: String(e.message || e) }; } });
   ipcMain.handle('rates:get', () => rates());
 };

@@ -327,7 +327,10 @@
   setInterval(() => { if (!$('#view-ssh').hidden) renderStatus(); }, 1000);
 
   const emitActive = () => window.dispatchEvent(new CustomEvent('ssh-active', { detail: activeTab() || null }));
+  const readyTabs = () => tabs.filter((x) => x.state === 'ready' && x.connId);
   window.sshBridge = {
+    readyTabs,
+    sendAll: (text) => { const r = readyTabs(); r.forEach((x) => hx.ssh.write(x.connId, text)); activeTab()?.term.focus(); return r.length; },
     activeTab: () => activeTab() || null,
     sendToTerminal: (text) => { const t = activeTab(); if (t?.connId && t.state === 'ready') { hx.ssh.write(t.connId, text); t.term.focus(); } }
   };
@@ -407,6 +410,7 @@
     tabs.push(t);
 
     term.onData((d) => {
+      if (multi && t.state === 'ready' && t.connId) { readyTabs().forEach((x) => hx.ssh.write(x.connId, d)); return; }
       if (t.state === 'ready' && t.connId) hx.ssh.write(t.connId, d);
       else if (t.state === 'closed' && (d === '\r' || d === ' ')) connectTab(t);
     });
@@ -426,6 +430,8 @@
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyW') { closeTab(t.tid); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyF') { window.toggleSftp?.(); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyD') { setSplit(!split); return false; }
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyM') { setMulti(!multi); return false; }
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyS') { window.toggleSnippets?.(); return false; }
       if (e.ctrlKey && !e.shiftKey && ['1', '2', '3', '4'].includes(e.key)) return false;
       return true;
     });
@@ -476,6 +482,20 @@
   });
   hx.ssh.onTunnels(({ connId, list }) => { const t = byConn(connId); if (t) { t.tunnels = list; renderStatus(); } });
   $('#split-toggle').onclick = () => setSplit(!split);
+
+  // MULTI: mirror keystrokes to every connected session
+  let multi = false;
+  function setMulti(on) {
+    multi = on && readyTabs().length > 0;
+    $('#multi-toggle').classList.toggle('on', multi);
+    $('#multi-toggle').setAttribute('aria-pressed', String(multi));
+    $('#multi-bar').hidden = !multi;
+    $('#multi-n').textContent = readyTabs().length;
+    if (on && !multi) setCmd('MULTI: brak połączonych sesji');
+    requestAnimationFrame(() => { fitActive(); activeTab()?.term.focus(); });
+  }
+  $('#multi-toggle').onclick = () => setMulti(!multi);
+  setInterval(() => { if (multi) { const n = readyTabs().length; $('#multi-n').textContent = n; if (!n) setMulti(false); } }, 1000);
   $('#ssh-pane-hint').onclick = () => { focusPane = 'R'; };
 
   // import sessions from PuTTY / MobaXterm

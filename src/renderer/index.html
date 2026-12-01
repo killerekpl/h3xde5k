@@ -26,6 +26,7 @@
       <button type="button" class="view-btn" data-view="cyber" title="Ctrl+4">CYBER <span class="badge warn" id="cve-badge" hidden>0</span></button>
     </nav>
     <div class="tb-btns">
+      <button type="button" class="tb-btn" id="btn-settings" aria-label="Ustawienia (Ctrl+,)" title="Ustawienia (Ctrl+,)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button type="button" class="tb-btn" id="btn-min" aria-label="Minimalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
       <button type="button" class="tb-btn" id="btn-max" aria-label="Maksymalizuj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
       <button type="button" class="tb-btn tb-close" id="btn-close" aria-label="Zamknij do zasobnika"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1 L11 11 M11 1 L1 11" stroke="currentColor" stroke-width="1.2"/></svg></button>
@@ -42,6 +43,7 @@
     <span>RAM <b id="st-ram" class="c-text">—</b></span>
     <span class="hide-s">RSS <b id="st-rss" class="c-text">—</b></span>
     <span class="grow"></span>
+    <button type="button" class="linkbtn upd" id="st-update" hidden></button>
     <button type="button" class="linkbtn" id="st-autostart" title="Uruchamianie razem z Windows">AUTOSTART: —</button>
     <div class="theme-wrap">
       <button type="button" class="linkbtn" id="st-theme" aria-haspopup="true" aria-expanded="false">MOTYW: <b id="st-theme-name">MATRIX</b> ▾</button>
@@ -211,12 +213,25 @@
           <label class="sr" for="ssh-quick-in">Szybkie połączenie</label>
           <input type="text" id="ssh-quick-in" placeholder="user@host[:port]" spellcheck="false">
         </form>
+        <span class="snip-wrap" id="snip-wrap">
+          <button type="button" class="tab" id="snip-toggle" aria-haspopup="true" title="Snippety komend (Ctrl+Shift+S)">⌘ SNIPPETY</button>
+          <div class="popover snip-pop" id="snip-pop" hidden>
+            <div class="snip-head">
+              <label class="search-box"><span class="c-acc">&gt;</span><span class="sr">Szukaj snippetów</span><input type="text" id="snip-q" placeholder="szukaj…" spellcheck="false"></label>
+              <button type="button" class="icon-btn solid" id="snip-add" aria-label="Nowy snippet" title="Nowy snippet">+</button>
+            </div>
+            <div class="snip-list scroll" id="snip-list"></div>
+            <div class="muted small">klik = wstaw do aktywnej sesji · <b class="c-acc">⇉</b> = wyślij do WSZYSTKICH połączonych</div>
+          </div>
+        </span>
+        <button type="button" class="tab multi" id="multi-toggle" aria-pressed="false" title="MULTI: to, co piszesz, trafia do wszystkich połączonych sesji (Ctrl+Shift+M)">⇉ MULTI</button>
         <button type="button" class="tab" id="split-toggle" aria-pressed="false" title="Podział ekranu na dwa terminale (Ctrl+Shift+D)">⫴ SPLIT</button>
         <button type="button" class="tab" id="stats-toggle" aria-pressed="true" title="Statystyki serwera (CPU, RAM, dyski)">STATY</button>
         <button type="button" class="tab" id="sftp-toggle" aria-pressed="false" title="Panel plików SFTP (Ctrl+Shift+F)">SFTP</button>
         <button type="button" class="icon-btn" id="term-fs-down" aria-label="Mniejsza czcionka terminala" title="Mniejsza czcionka">A−</button>
         <button type="button" class="icon-btn" id="term-fs-up" aria-label="Większa czcionka terminala" title="Większa czcionka">A+</button>
       </div>
+      <div class="multi-bar" id="multi-bar" hidden>⇉ TRYB MULTI — wpisywany tekst trafia do <b id="multi-n">0</b> połączonych sesji · Ctrl+Shift+M wyłącza</div>
       <div class="srv-stats" id="srv-stats" hidden></div>
       <div class="ssh-body">
         <div class="ssh-terms" id="ssh-terms">
@@ -448,6 +463,45 @@
     </div>
   </div>
 
+  <!-- settings -->
+  <div class="modal-bg" id="set-modal" hidden>
+    <div class="modal settings" role="dialog" aria-labelledby="set-title">
+      <div class="ph"><span class="ph-title" id="set-title">// USTAWIENIA</span><span class="ph-meta"><span id="set-ver" class="muted"></span><button type="button" class="icon-btn" id="set-close" aria-label="Zamknij ustawienia">✕</button></span></div>
+      <div class="set-body">
+        <nav class="tbx-nav" id="set-nav" aria-label="Sekcje ustawień">
+          <button type="button" data-sec="general">OGÓLNE</button>
+          <button type="button" data-sec="look">WYGLĄD</button>
+          <button type="button" data-sec="weather">POGODA</button>
+          <button type="button" data-sec="rss">KANAŁY RSS</button>
+          <button type="button" data-sec="notes">NOTATKI</button>
+          <button type="button" data-sec="update">AKTUALIZACJE</button>
+          <button type="button" data-sec="backup">KOPIA ZAPASOWA</button>
+          <button type="button" data-sec="keys">SKRÓTY</button>
+        </nav>
+        <div class="set-work tbx-work scroll" id="set-work"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- snippet editor -->
+  <div class="modal-bg" id="sn-modal" hidden>
+    <form class="modal" id="sn-form" autocomplete="off">
+      <div class="ph"><span class="ph-title" id="sn-title">// NOWY SNIPPET</span></div>
+      <div class="modal-body">
+        <label class="field"><span>Nazwa</span><input type="text" id="sn-name" maxlength="80" required placeholder="np. Restart nginx"></label>
+        <label class="field"><span>Folder (opcjonalnie)</span><input type="text" id="sn-folder" maxlength="40" list="sn-folders" placeholder="np. Docker"><datalist id="sn-folders"></datalist></label>
+        <label class="field"><span>Komenda (może mieć kilka linii)</span><textarea id="sn-cmd" class="sn-cmd" required spellcheck="false" placeholder="sudo systemctl restart nginx"></textarea></label>
+        <label class="check"><input type="checkbox" id="sn-run" checked> wykonaj od razu (dodaj Enter na końcu)</label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-danger" id="sn-delete" hidden>USUŃ</button>
+        <span class="grow"></span>
+        <button type="button" class="btn-ghost" id="sn-cancel">ANULUJ</button>
+        <button type="submit" class="btn-primary sm">ZAPISZ</button>
+      </div>
+    </form>
+  </div>
+
   <!-- password / passphrase prompt -->
   <div class="modal-bg" id="pw-modal" hidden>
     <form class="modal" id="pw-form" autocomplete="off">
@@ -477,5 +531,7 @@
 <script src="md5.js"></script>
 <script src="cyber.js"></script>
 <script src="local.js"></script>
+<script src="snippets.js"></script>
+<script src="settings.js"></script>
 </body>
 </html>

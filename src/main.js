@@ -209,6 +209,7 @@ function rebuildTrayMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Pokaż H3XDE5K', click: showWindow },
     { label: 'Wysuń / schowaj (Quake)', click: () => quakeToggle() },
+    { label: 'Ustawienia…', click: () => { showWindow(); send('settings:open'); } },
     { type: 'separator' },
     { label: 'Odśwież RSS', click: () => refreshRss(true) },
     { label: 'Uruchom speedtest', click: () => { showWindow(); send('speed:trigger'); } },
@@ -445,7 +446,7 @@ async function refreshRss(force = false) {
   rssRunning = (async () => {
     send('rss:status', { loading: true });
     const cfg = loadFeedsConfig();
-    const feeds = (cfg.feeds || []).filter((f) => f && f.url && f.name);
+    const feeds = (cfg.feeds || []).filter((f) => f && f.url && f.name && f.enabled !== false);
     const results = await Promise.allSettled(feeds.map(fetchFeed));
     const items = []; const errors = [];
     results.forEach((r, i) => {
@@ -550,7 +551,10 @@ async function runSpeedtest() {
 }
 
 // ---------------------------------------------------------------- IMGW warnings + rates
-require('./extras')({ fetchWithTimeout, userDir: USER_DIR });
+require('./extras')({ fetchWithTimeout, userDir: USER_DIR, getSettings: () => settings });
+
+// ---------------------------------------------------------------- auto-updates
+require('./updater')({ send, getSettings: () => settings, saveSettings, markQuitting: () => { quitting = true; }, fetchWithTimeout });
 
 // ---------------------------------------------------------------- SSH
 const ssh = require('./ssh')({ getWin: () => win, send, userDir: USER_DIR });
@@ -576,6 +580,7 @@ ipcMain.handle('notes:list', () => notes.list());
 ipcMain.handle('notes:save', (_e, id, body) => notes.save(id, String(body ?? '')));
 ipcMain.handle('notes:create', (_e, folder) => notes.create(folder || ''));
 ipcMain.handle('notes:delete', async (_e, id) => { await shell.trashItem(notes.abs(id)); return true; });
+ipcMain.handle('notes:saveImage', (_e, id, bytes, mime) => { try { return notes.saveImage(id, bytes, mime); } catch (e) { return { error: String(e.message || e) }; } });
 ipcMain.handle('notes:import', async (_e, src) => { try { return await notes.importFolder(src || null); } catch (e) { return { error: String(e.message || e) }; } });
 ipcMain.handle('notes:openDir', () => shell.openPath(ensureNotesDir()));
 
@@ -661,6 +666,105 @@ ipcMain.handle('launcher:reorder', (_e, ids) => {
   const next = (Array.isArray(ids) ? ids : []).map((id) => byId.get(id)).filter(Boolean);
   if (next.length !== list.length) return false;
   settings.launchers = next; saveSettings(); return true;
+});
+// ---------------------------------------------------------------- snippets
+const SNIPPETS_FILE = path.join(USER_DIR, 'snippets.json');
+const DEFAULT_SNIPPETS = [
+  { name: 'Aktualizacja systemu (apt)', cmd: 'sudo apt update && sudo apt upgrade -y', folder: 'System', run: true },
+  { name: 'Miejsce na dyskach', cmd: 'df -hT -x tmpfs -x devtmpfs', folder: 'System', run: true },
+  { name: 'Największe katalogi tutaj', cmd: 'du -xh --max-depth=1 . 2>/dev/null | sort -rh | head -15', folder: 'System', run: true },
+  { name: 'Procesy wg pamięci', cmd: 'ps aux --sort=-%mem | head -15', folder: 'System', run: true },
+  { name: 'Otwarte porty', cmd: 'sudo ss -tulpn', folder: 'Sieć', run: true },
+  { name: 'Błędy z dziennika (ostatnia godzina)', cmd: 'journalctl -p err --since "1 hour ago" --no-pager | tail -50', folder: 'Logi', run: true },
+  { name: 'Kontenery Docker', cmd: 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"', folder: 'Docker', run: true },
+  { name: 'Docker compose: aktualizacja', cmd: 'docker compose pull && docker compose up -d && docker image prune -f', folder: 'Docker', run: false }
+].map((x, i) => ({ id: 'sn' + i, ...x }));
+function loadSnippets() {
+  const v = readJson(SNIPPETS_FILE, null);
+  return Array.isArray(v) ? v : DEFAULT_SNIPPETS;
+}
+ipcMain.handle('snippets:list', () => loadSnippets());
+ipcMain.handle('snippets:save', (_e, list) => {
+  const clean = (Array.isArray(list) ? list : []).slice(0, 500).map((x) => ({
+    id: String(x.id || 'sn' + Date.now() + Math.random().toString(36).slice(2, 5)),
+    name: String(x.name || 'snippet').slice(0, 80), cmd: String(x.cmd || '').slice(0, 20000),
+    folder: String(x.folder || '').slice(0, 40), run: !!x.run
+  }));
+  writeJson(SNIPPETS_FILE, clean);
+  return clean;
+});
+// ---------------------------------------------------------------- settings screen helpers
+ipcMain.handle('settings:full', () => ({
+  ...publicSettings(), imgwRegion: settings.imgwRegion || '02',
+  portable: !!process.env.PORTABLE_EXECUTABLE_FILE, userDir: USER_DIR, exe: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
+}));
+ipcMain.handle('settings:apply', (_e, patch) => {
+  if (patch.city && Number.isFinite(+patch.city.lat) && Number.isFinite(+patch.city.lon)) {
+    settings.city = { name: String(patch.city.name || '').slice(0, 60) || 'Miasto', lat: +patch.city.lat, lon: +patch.city.lon };
+  }
+  if ('imgwRegion' in patch && /^\d{2}$/.test(patch.imgwRegion)) settings.imgwRegion = patch.imgwRegion;
+  if ('startHidden' in patch) settings.startHidden = !!patch.startHidden;
+  if ('closeToTray' in patch) settings.closeToTray = !!patch.closeToTray;
+  saveSettings();
+  return publicSettings();
+});
+ipcMain.handle('settings:geocode', async (_e, q) => {
+  try {
+    const r = await fetchWithTimeout('https://geocoding-api.open-meteo.com/v1/search?count=8&language=pl&format=json&name=' + encodeURIComponent(String(q).slice(0, 80)), {}, 10000);
+    const j = await r.json();
+    return (j.results || []).map((x) => ({ name: x.name, lat: x.latitude, lon: x.longitude, admin: [x.admin1, x.country].filter(Boolean).join(', ') }));
+  } catch (e) { return { error: String(e.message || e) }; }
+});
+ipcMain.handle('settings:pickNotesDir', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Folder notatek (np. na OneDrive)', defaultPath: settings.notesDir, properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled) return null;
+  settings.notesDir = r.filePaths[0]; saveSettings();
+  return settings.notesDir;
+});
+ipcMain.handle('feeds:get', () => loadFeedsConfig());
+ipcMain.handle('feeds:save', (_e, cfg) => {
+  const CATS = ['PL', 'WORLD', 'TECH', 'SPACE', 'CYBER'];
+  const clean = {
+    _info: 'Lista kanałów RSS edytowana w Ustawieniach H3XDE5K.',
+    refreshMinutes: Math.max(1, Math.min(240, parseInt(cfg.refreshMinutes, 10) || 5)),
+    feeds: (cfg.feeds || []).slice(0, 200).filter((f) => /^https?:\/\//i.test(f.url || '')).map((f) => ({
+      cat: CATS.includes(f.cat) ? f.cat : 'TECH', name: String(f.name || '').slice(0, 40) || new URL(f.url).hostname, url: String(f.url).trim(), ...(f.enabled === false ? { enabled: false } : {})
+    }))
+  };
+  writeJson(FEEDS_FILE, clean);
+  refreshRss(true);
+  return clean;
+});
+// backup: settings + SSH sessions + snippets + feeds (no passwords, no tokens)
+ipcMain.handle('config:export', async () => {
+  const d = new Date(); const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const r = await dialog.showSaveDialog(win, { title: 'Eksport konfiguracji H3XDE5K', defaultPath: path.join(app.getPath('documents'), `h3xde5k-konfiguracja-${stamp}.json`), filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled) return { canceled: true };
+  const { bounds, update, ...rest } = settings;
+  const bundle = {
+    app: 'H3XDE5K', version: app.getVersion(), exportedAt: d.toISOString(),
+    settings: { ...rest, update: update ? { auto: update.auto } : undefined },
+    sshSessions: readJson(path.join(USER_DIR, 'ssh-sessions.json'), []),
+    sshKnownHosts: readJson(path.join(USER_DIR, 'ssh-known-hosts.json'), {}),
+    snippets: readJson(SNIPPETS_FILE, null), feeds: loadFeedsConfig()
+  };
+  fs.writeFileSync(r.filePath, JSON.stringify(bundle, null, 2), 'utf8');
+  return { ok: true, file: r.filePath };
+});
+ipcMain.handle('config:import', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Import konfiguracji H3XDE5K', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled) return { canceled: true };
+  let b; try { b = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch { return { error: 'To nie jest poprawny plik JSON' }; }
+  if (b.app !== 'H3XDE5K') return { error: 'To nie jest eksport konfiguracji H3XDE5K' };
+  const ok = await dialog.showMessageBox(win, { type: 'question', title: 'Import konfiguracji', message: 'Zastąpić obecną konfigurację tą z pliku?', detail: `Eksport z ${b.exportedAt || '?'} (wersja ${b.version || '?'}).\nSesje SSH, snippety, kanały RSS i ustawienia zostaną zastąpione. Aplikacja uruchomi się ponownie.`, buttons: ['Importuj', 'Anuluj'], defaultId: 0, cancelId: 1, noLink: true });
+  if (ok.response !== 0) return { canceled: true };
+  if (b.settings) { const keep = { bounds: settings.bounds, update: settings.update }; settings = { ...DEFAULT_SETTINGS, ...b.settings, ...keep }; saveSettings(); }
+  if (Array.isArray(b.sshSessions)) writeJson(path.join(USER_DIR, 'ssh-sessions.json'), b.sshSessions);
+  if (b.sshKnownHosts) writeJson(path.join(USER_DIR, 'ssh-known-hosts.json'), b.sshKnownHosts);
+  if (Array.isArray(b.snippets)) writeJson(SNIPPETS_FILE, b.snippets);
+  if (b.feeds?.feeds) writeJson(FEEDS_FILE, b.feeds);
+  quitting = true; app.relaunch(); app.exit(0);
+  return { ok: true };
 });
 ipcMain.handle('quake:toggle', () => { quakeToggle(); return true; });
 ipcMain.handle('zoom:set', (_e, z) => setZoom(Number(z) || 1));

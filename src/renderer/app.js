@@ -71,6 +71,8 @@ function applyTheme(id, persist) {
   window.dispatchEvent(new Event('h3x-theme'));
 }
 applyTheme(store.get('theme', 'matrix'));
+window.h3xThemes = THEMES;
+window.h3xApplyTheme = (id) => applyTheme(id, true);
 $('#theme-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-theme-id]'); if (b) applyTheme(b.dataset.themeId, true);
 });
@@ -327,6 +329,7 @@ async function loadWeather() {
 $('#w-refresh').onclick = loadWeather;
 loadWeather();
 setInterval(loadWeather, 15 * 60_000);
+window.h3xReloadWeather = loadWeather;
 
 // ============================================================ network
 let ipData = null;
@@ -493,10 +496,23 @@ const editor = new ToastEditor({
     ['heading', 'bold', 'italic', 'strike'],
     ['hr', 'quote'],
     ['ul', 'ol', 'task', 'indent', 'outdent'],
-    ['table', 'link'],
+    ['table', 'image', 'link'],
     ['code', 'codeblock']
   ],
-  events: { change: () => onEditorChange() }
+  events: { change: () => onEditorChange() },
+  hooks: {
+    // Ctrl+V of a screenshot, dropping an image file, or the image button
+    addImageBlobHook: async (blob, callback) => {
+      const n = current();
+      if (!n) { setCmd('najpierw otwórz notatkę'); return; }
+      try {
+        const r = await hx.notes.saveImage(n.id, new Uint8Array(await blob.arrayBuffer()), blob.type || 'image/png');
+        if (r.error) { setCmd('obrazek: ' + r.error); return; }
+        callback(NOTE_URL + encodeURI(r.rel), (blob.name || r.name).replace(/\.[a-z]+$/i, ''));
+        setCmd(`zapisano obrazek → ${r.rel}`);
+      } catch (e) { setCmd('obrazek: ' + e.message); }
+    }
+  }
 });
 
 function titleOf(body) {
@@ -716,6 +732,7 @@ $('#nt-import').onclick = async () => {
   alert(`Zaimportowano z ${r.kind}:\n• ${r.notes} notatek\n• ${r.files} załączników (obrazki itp.)\n• ${r.links} przekonwertowanych linków\n\nFolder: ${r.folder}`);
 };
 
+window.h3xReloadNotes = () => loadNotes();
 async function loadNotes() {
   notes = await hx.notes.list();
   if (!notes.find((n) => n.id === selected)) selected = notes[0]?.id;

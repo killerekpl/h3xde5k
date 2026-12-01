@@ -14,6 +14,7 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
   - klucze PuTTY: obsługiwane `.ppk` v2 (RSA); inne wyeksportuj w PuTTYgen jako OpenSSH (Conversions → Export OpenSSH key).
 - **Statystyki serwera** (przycisk `STATY` nad terminalem SSH): CPU, load, RAM, swap, najbardziej zapełnione dyski, ruch sieciowy, uptime i system, odświeżane co 4 s przez osobny kanał SSH, bez instalowania czegokolwiek na serwerze (Linux).
 - **Lokalny terminal** (zakładka TERMINAL, `Ctrl+3`): karty z PowerShellem 7, Windows PowerShell, cmd, każdą dystrybucją WSL i Git Bash (wykrywane automatycznie); `Ctrl+Shift+T` nowa karta, `Ctrl+Shift+W` zamknij, Ctrl+C kopiuje zaznaczenie (bez zaznaczenia przerywa jak zwykle).
+- **Snippety komend** (`⌘ SNIPPETY` albo `Ctrl+Shift+S` w terminalu SSH): zapisane komendy w folderach; klik wstawia do aktywnej sesji, `⇉` wysyła do wszystkich połączonych. Tryb **MULTI** (`Ctrl+Shift+M`): to, co piszesz, trafia do wszystkich połączonych sesji.
 - **SFTP** (przycisk `SFTP` albo `Ctrl+Shift+F` w terminalu): panel plików obok terminala:
   - przeglądanie, sortowanie, ukryte pliki, linki symboliczne, zaznaczanie wielu plików (Ctrl/Shift);
   - wysyłanie plików i folderów (także przeciąganiem z Eksploratora, również na konkretny folder), pobieranie z postępem i prędkością;
@@ -25,6 +26,7 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
   - **obserwator CVE**: nowe podatności z NVD i lista aktywnie wykorzystywanych CISA KEV, filtrowane po Twoich słowach kluczowych, z oceną CVSS, oznaczeniem ransomware, licznikiem na zakładce i powiadomieniem o nowych krytycznych.
 - **Skróty do programów.** Pasek u góry: VMware, MobaXterm, PowerShell, cokolwiek chcesz. `+ DODAJ` albo przeciągnij plik `.exe` / `.lnk` na pasek. Prawy klik pozwala edytować, przesunąć albo usunąć skrót. `Alt+1…9` uruchamia skrót z klawiatury.
 - **Import notatek z Obsidiana i Joplina** (przycisk ⇩ nad listą notatek): wskazujesz vault Obsidiana albo folder eksportu Joplina (Plik → Eksportuj wszystko → *MD - Markdown + Front Matter*). Struktura folderów zostaje, obrazki i załączniki są kopiowane i wyświetlane w edytorze, linki `[[wiki]]` i `![[obraz]]` są zamieniane na zwykły Markdown, a tagi z front matter na `#tagi`. Linki do innych notatek otwierasz Ctrl+klikiem.
+- **Zrzuty ekranu w notatkach:** `Win+Shift+S`, a potem `Ctrl+V` w notatce (albo przeciągnięcie pliku obrazka) zapisuje obraz w `attachments/` obok notatki i od razu go wstawia.
 - **Notatki z formatowaniem.** Tryb **WYSIWYG** pokazuje pogrubienie, nagłówki, linie, listy, checkboxy, tabele, cytaty i kod tak, jak będą wyglądać. Tryb **MARKDOWN** pokazuje surowy tekst. `A− / A+` zmienia rozmiar czcionki. Notatki to zwykłe pliki `.md` w `Dokumenty\H3XDE5K\notes`.
 - **Pogoda dla Wrocławia** z Open-Meteo: stan bieżący, kolejne godziny i prognoza na 7 dni.
 - **Ostrzeżenia IMGW** dla Dolnego Śląska (burze, oblodzenie, wichury…): pasek w panelu pogody w kolorze stopnia, szczegóły po kliknięciu, powiadomienie Windows przy nowym ostrzeżeniu dla Wrocławia.
@@ -34,6 +36,10 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
 - **Sieć:** publiczne i lokalne IP, dostawca internetu oraz **speedtest** przez Cloudflare.
 - **Motywy kolorystyczne:** MATRIX, BLOOD, ICE, AMBER, NEON, CYBER i MONO. Zmiana skali interfejsu: `Ctrl + / − / 0` albo Ctrl + kółko myszy.
 - Autostart z Windows, chowanie do zasobnika, jedna instancja.
+
+## Ustawienia i aktualizacje
+- **Ustawienia** (⚙ w pasku tytułu albo `Ctrl+,`): autostart, zasobnik, motyw, skala, miasto pogody (wyszukiwarka), województwo dla ostrzeżeń IMGW, edytor kanałów RSS, folder notatek, aktualizacje, eksport/import całej konfiguracji (bez haseł).
+- **Automatyczne aktualizacje:** wersja instalowana (`setup.exe`) sama pobiera nowe wydania w tle i proponuje restart (przycisk w pasku statusu). Wersja portable tylko informuje o nowej wersji. Repozytorium jest prywatne, więc w Ustawieniach → Aktualizacje trzeba raz wkleić token GitHub tylko do odczytu (fine-grained, *Contents: Read-only*, tylko to repozytorium).
 
 ## Pobieranie
 Zakładka **Releases** → `H3XDE5K-x.y.z-setup.exe` (instalator) albo `H3XDE5K-x.y.z-portable.exe` (bez instalacji).

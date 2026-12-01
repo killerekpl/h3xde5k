@@ -187,5 +187,20 @@ module.exports = function setupNotes({ getDir, getWin }) {
     return { ok: true, ...stats };
   }
 
-  return { list, save, create, abs, root, registerProtocol, importFolder, convert, scanSource };
+  // pasted / dropped images land in <note folder>/attachments/
+  function saveImage(noteId, bytes, mime) {
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'image/svg+xml': 'svg' }[mime] || 'png';
+    const buf = Buffer.from(bytes);
+    if (!buf.length || buf.length > 50 * 1024 * 1024) throw new Error('Obrazek jest pusty albo większy niż 50 MB');
+    const noteDir = path.dirname(abs(noteId));
+    const dir = path.join(noteDir, 'attachments');
+    fs.mkdirSync(dir, { recursive: true });
+    const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+    const base = `obraz-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    const name = uniqueIn(dir, base, '.' + ext);
+    fs.writeFileSync(path.join(dir, name), buf);
+    return { rel: toPosix(path.relative(root(), path.join(dir, name))), name };
+  }
+
+  return { list, save, create, abs, root, registerProtocol, importFolder, convert, scanSource, saveImage };
 };

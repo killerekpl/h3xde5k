@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('hx', {
     save: (id, body) => ipcRenderer.invoke('notes:save', id, body),
     create: (folder) => ipcRenderer.invoke('notes:create', folder || ''),
     importNotes: (src) => ipcRenderer.invoke('notes:import', src || null),
+    saveImage: (id, bytes, mime) => ipcRenderer.invoke('notes:saveImage', id, bytes, mime),
     remove: (id) => ipcRenderer.invoke('notes:delete', id),
     openDir: () => ipcRenderer.invoke('notes:openDir')
   },
@@ -101,6 +102,28 @@ contextBridge.exposeInMainWorld('hx', {
     kill: (id) => ipcRenderer.invoke('pty:kill', id),
     onData: on('pty:data'),
     onExit: on('pty:exit')
+  },
+  snippets: {
+    list: () => ipcRenderer.invoke('snippets:list'),
+    save: (list) => ipcRenderer.invoke('snippets:save', list)
+  },
+  update: {
+    get: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    config: (patch) => ipcRenderer.invoke('update:config', patch),
+    onStatus: on('update:status')
+  },
+  cfg: {
+    full: () => ipcRenderer.invoke('settings:full'),
+    apply: (patch) => ipcRenderer.invoke('settings:apply', patch),
+    geocode: (q) => ipcRenderer.invoke('settings:geocode', q),
+    pickNotesDir: () => ipcRenderer.invoke('settings:pickNotesDir'),
+    feeds: () => ipcRenderer.invoke('feeds:get'),
+    saveFeeds: (c) => ipcRenderer.invoke('feeds:save', c),
+    exportAll: () => ipcRenderer.invoke('config:export'),
+    importAll: () => ipcRenderer.invoke('config:import'),
+    onOpen: on('settings:open')
   },
   zoom: { set: (z) => ipcRenderer.invoke('zoom:set', z), onChanged: on('zoom:changed') },
   openExternal: (url) => ipcRenderer.invoke('open:external', url),

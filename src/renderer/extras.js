@@ -18,13 +18,16 @@
 
   // ================================================================ IMGW
   let warnings = [];
+  let region = '02';
+  const REGIONS = { '02': 'dolnośląskie', '04': 'kujawsko-pomorskie', '06': 'lubelskie', '08': 'lubuskie', 10: 'łódzkie', 12: 'małopolskie', 14: 'mazowieckie', 16: 'opolskie', 18: 'podkarpackie', 20: 'podlaskie', 22: 'pomorskie', 24: 'śląskie', 26: 'świętokrzyskie', 28: 'warmińsko-mazurskie', 30: 'wielkopolskie', 32: 'zachodniopomorskie' };
+  window.h3xRegions = REGIONS;
   const seen = new Set(JSON.parse(store.get('imgwSeen', '[]')));
   const LVL = { 1: 'ŻÓŁTE (1°)', 2: 'POMARAŃCZOWE (2°)', 3: 'CZERWONE (3°)' };
   async function loadImgw() {
     const r = await hx.imgw();
     const btn = $('#w-alert');
     if (r.error) { btn.hidden = true; return; }
-    warnings = r.warnings;
+    warnings = r.warnings; region = r.region || '02';
     if (!warnings.length) { btn.hidden = true; return; }
     const local = warnings.filter((w) => w.local);
     const top = (local.length ? local : warnings)[0];
@@ -51,6 +54,7 @@
         ${w.comment ? `<div class="tx muted">${esc(w.comment)}</div>` : ''}
       </div>`).join('');
     const d = new Date(at);
+    $('#imgw-title').textContent = '// OSTRZEŻENIA IMGW — ' + (REGIONS[region] || 'region').toUpperCase();
     $('#imgw-meta').textContent = `${warnings.length} ostrzeżeń · pobrano ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
   const imgwModal = $('#imgw-modal');
@@ -60,6 +64,7 @@
   imgwModal.addEventListener('keydown', (e) => { if (e.key === 'Escape') imgwModal.hidden = true; });
   loadImgw();
   setInterval(loadImgw, 10 * 60_000);
+  window.h3xReloadImgw = loadImgw;
 
   // ================================================================ rates ticker
   const num = (v, d) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
