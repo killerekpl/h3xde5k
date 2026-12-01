@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld('hx', {
     save: (item) => ipcRenderer.invoke('launcher:save', item),
     pick: () => ipcRenderer.invoke('launcher:pick'),
     menu: (id) => ipcRenderer.invoke('launcher:menu', id),
+    move: (id, d) => ipcRenderer.invoke('launcher:move', id, d),
+    remove: (id) => ipcRenderer.invoke('launcher:remove', id),
+    reorder: (ids) => ipcRenderer.invoke('launcher:reorder', ids),
+    onEdit: on('launcher:edit'),
+    onChanged: on('launcher:changed'),
     pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } }
   },
   zoom: { set: (z) => ipcRenderer.invoke('zoom:set', z), onChanged: on('zoom:changed') },

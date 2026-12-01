@@ -102,6 +102,8 @@ b{font-weight:500}
 .linkbtn b{color:var(--acc)}
 .theme-wrap{position:relative}
 .popover{position:absolute;right:0;top:26px;z-index:60;width:300px;background:var(--panel-h);border:1px solid var(--line-strong);box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 1px #000;padding:12px;display:flex;flex-direction:column;gap:10px;white-space:normal}
+.popover[hidden]{display:none}
+.pop-head{display:flex;align-items:center;justify-content:space-between}
 .pop-title{color:var(--muted);font-size:11px}
 .swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .swatch{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;background:var(--well);border:1px solid var(--line);color:var(--text);font-size:11px;font-weight:700;letter-spacing:1px;text-align:left}
@@ -123,6 +125,19 @@ b{font-weight:500}
 .ln-btn.flash{background:var(--acc);color:var(--ink)}
 .ln-add{height:30px;padding:0 12px;background:transparent;border:1px dashed var(--line-strong);color:var(--muted2);font-size:11px;font-weight:700;letter-spacing:1px;white-space:nowrap}
 .ln-add:hover{border-color:var(--acc);color:var(--acc)}
+.ln-add.on{background:var(--acc);border-style:solid;border-color:var(--acc);color:var(--ink)}
+.launcher.editing{background:color-mix(in srgb,var(--acc) 5%,var(--bg))}
+.launcher.editing .ln-btn{border-style:dashed;cursor:grab;padding-right:4px}
+.launcher.editing .ln-btn .k{display:none}
+.ln-tools{display:none;gap:2px;margin-left:4px}
+.launcher.editing .ln-tools{display:inline-flex}
+.ln-tool{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-strong);color:var(--muted2);font-size:11px;background:var(--well)}
+.ln-tool:hover{color:var(--acc);border-color:var(--acc)}
+.ln-tool.del:hover{color:#ff5470;border-color:#ff5470}
+.ln-btn.dragging{opacity:.4}
+.ln-btn.drop-before{box-shadow:-3px 0 0 var(--acc)}
+.btn-danger{height:30px;padding:0 12px;background:transparent;border:1px solid #ff5470;color:#ff5470;font-size:11px;font-weight:700;letter-spacing:1px}
+.btn-danger:hover{background:#ff5470;color:#1a0306}
 .launcher.drop{background:var(--hover);box-shadow:inset 0 0 0 1px var(--acc)}
 .ln-empty{color:var(--muted);font-size:12px;align-self:center}
 
@@ -309,3 +324,4 @@ b{font-weight:500}
   .grid{grid-template-columns:260px minmax(260px,1fr) 160px minmax(300px,1.2fr)}
   .ln-btn .k{display:none}
 }
+.ln-btn{cursor:pointer;user-select:none}

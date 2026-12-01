@@ -581,22 +581,43 @@ ipcMain.handle('launcher:pick', async () => {
   });
   return r.canceled ? null : r.filePaths[0];
 });
-ipcMain.handle('launcher:menu', (_e, id) => new Promise((resolve) => {
+// right-click menu: actions are sent back as events (menu close can fire before click on Windows)
+function moveLauncher(id, d) {
+  const list = launchers();
+  const i = list.findIndex((x) => x.id === id); const j = i + d;
+  if (i < 0 || j < 0 || j >= list.length) return false;
+  [list[i], list[j]] = [list[j], list[i]]; saveSettings(); return true;
+}
+function deleteLauncher(id) {
   const list = launchers();
   const i = list.findIndex((x) => x.id === id);
-  if (i < 0) return resolve(null);
-  const move = (d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; saveSettings(); resolve('changed'); };
+  if (i < 0) return false;
+  list.splice(i, 1); saveSettings(); return true;
+}
+ipcMain.handle('launcher:menu', (_e, id) => {
+  const list = launchers();
+  const i = list.findIndex((x) => x.id === id);
+  if (i < 0) return;
   Menu.buildFromTemplate([
-    { label: 'Uruchom', click: () => { launch(id); resolve(null); } },
-    { label: 'Edytuj…', click: () => resolve('edit') },
-    { label: 'Pokaż w folderze', enabled: fs.existsSync(list[i].path), click: () => { shell.showItemInFolder(list[i].path); resolve(null); } },
+    { label: 'Uruchom', click: () => launch(id) },
+    { label: 'Edytuj…', click: () => send('launcher:edit', id) },
+    { label: 'Pokaż w folderze', enabled: fs.existsSync(list[i].path), click: () => shell.showItemInFolder(list[i].path) },
     { type: 'separator' },
-    { label: 'Przesuń w lewo', enabled: i > 0, click: () => move(-1) },
-    { label: 'Przesuń w prawo', enabled: i < list.length - 1, click: () => move(1) },
+    { label: 'Przesuń w lewo', enabled: i > 0, click: () => { moveLauncher(id, -1); send('launcher:changed'); } },
+    { label: 'Przesuń w prawo', enabled: i < list.length - 1, click: () => { moveLauncher(id, 1); send('launcher:changed'); } },
     { type: 'separator' },
-    { label: 'Usuń skrót', click: () => { list.splice(i, 1); saveSettings(); resolve('changed'); } }
-  ]).popup({ window: win, callback: () => setTimeout(() => resolve(null), 50) });
-}));
+    { label: 'Usuń skrót', click: () => { deleteLauncher(id); send('launcher:changed'); } }
+  ]).popup({ window: win });
+});
+ipcMain.handle('launcher:move', (_e, id, d) => moveLauncher(id, Number(d) || 0));
+ipcMain.handle('launcher:remove', (_e, id) => deleteLauncher(id));
+ipcMain.handle('launcher:reorder', (_e, ids) => {
+  const list = launchers();
+  const byId = new Map(list.map((l) => [l.id, l]));
+  const next = (Array.isArray(ids) ? ids : []).map((id) => byId.get(id)).filter(Boolean);
+  if (next.length !== list.length) return false;
+  settings.launchers = next; saveSettings(); return true;
+});
 ipcMain.handle('zoom:set', (_e, z) => setZoom(Number(z) || 1));
 
 // ---------------------------------------------------------------- lifecycle

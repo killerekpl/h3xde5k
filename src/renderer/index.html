@@ -39,7 +39,7 @@
     <div class="theme-wrap">
       <button type="button" class="linkbtn" id="st-theme" aria-haspopup="true" aria-expanded="false">MOTYW: <b id="st-theme-name">MATRIX</b> ▾</button>
       <div class="popover" id="theme-pop" hidden>
-        <div class="pop-title">// motyw kolorystyczny</div>
+        <div class="pop-head"><span class="pop-title">// motyw kolorystyczny</span><button type="button" class="icon-btn" id="theme-close" aria-label="Zamknij">✕</button></div>
         <div class="swatches" id="theme-list"></div>
         <div class="pop-title">// skala interfejsu</div>
         <div class="zoom-row">
@@ -59,6 +59,7 @@
   <nav class="launcher" id="launcher" aria-label="Skróty do programów">
     <span class="ln-label">[SKRÓTY]</span>
     <div class="ln-list scroll-x" id="ln-list"></div>
+    <button type="button" class="ln-add" id="ln-edit" aria-pressed="false" title="Tryb edycji: zmień, przesuń (lub przeciągnij) i usuń skróty">✎ EDYTUJ</button>
     <button type="button" class="ln-add" id="ln-add" title="Dodaj skrót (możesz też przeciągnąć tu plik .exe / .lnk)">+ DODAJ</button>
   </nav>
 
@@ -177,6 +178,8 @@
         <label class="field"><span>Argumenty (opcjonalnie)</span><input type="text" id="ln-args" placeholder="np. -ssh root@192.168.1.10"></label>
       </div>
       <div class="modal-foot">
+        <button type="button" class="btn-danger" id="ln-delete" hidden>USUŃ SKRÓT</button>
+        <span class="grow"></span>
         <button type="button" class="btn-ghost" id="ln-cancel">ANULUJ</button>
         <button type="submit" class="btn-primary sm">ZAPISZ</button>
       </div>

@@ -79,7 +79,9 @@ $('#st-theme').onclick = (e) => {
   pop.hidden = !pop.hidden;
   $('#st-theme').setAttribute('aria-expanded', String(!pop.hidden));
 };
-document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.theme-wrap')) pop.hidden = true; });
+function closePop() { pop.hidden = true; $('#st-theme').setAttribute('aria-expanded', 'false'); }
+$('#theme-close').onclick = closePop;
+document.addEventListener('mousedown', (e) => { if (!pop.hidden && !e.target.closest('.theme-wrap')) closePop(); });
 
 let zoom = 1;
 const showZoom = (z) => { zoom = z; $('#zoom-val').textContent = Math.round(z * 100) + '%'; };
@@ -97,6 +99,7 @@ hx.settings.get().then((s) => {
 
 // ============================================================ launcher (program shortcuts)
 let launchers = [];
+let lnEditing = false;
 const FALLBACK_ICON = '<span class="ph-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></span>';
 async function loadLaunchers() {
   launchers = await hx.launcher.list();
@@ -106,10 +109,27 @@ async function loadLaunchers() {
     return;
   }
   list.innerHTML = launchers.map((l, i) =>
-    `<button type="button" class="ln-btn" data-id="${esc(l.id)}" title="${esc(l.path)}${l.args ? ' ' + esc(l.args) : ''}\nPPM: edytuj / usuń / przesuń">
+    `<div class="ln-btn" role="button" tabindex="0" draggable="${lnEditing}" data-id="${esc(l.id)}" title="${esc(l.path)}${l.args ? ' ' + esc(l.args) : ''}${lnEditing ? '\nprzeciągnij, aby zmienić kolejność' : '\nPPM: edytuj / usuń / przesuń'}">
       ${l.icon ? `<img src="${esc(l.icon)}" alt="">` : FALLBACK_ICON}<span>${esc(l.name)}</span>${i < 9 ? `<span class="k">Alt+${i + 1}</span>` : ''}
-    </button>`).join('');
+      <span class="ln-tools">
+        <button type="button" class="ln-tool" data-act="left" aria-label="Przesuń w lewo"${i === 0 ? ' disabled' : ''}>◀</button>
+        <button type="button" class="ln-tool" data-act="edit" aria-label="Edytuj skrót">✎</button>
+        <button type="button" class="ln-tool" data-act="right" aria-label="Przesuń w prawo"${i === launchers.length - 1 ? ' disabled' : ''}>▶</button>
+        <button type="button" class="ln-tool del" data-act="del" aria-label="Usuń skrót">✕</button>
+      </span>
+    </div>`).join('');
 }
+function setLnEditing(on) {
+  lnEditing = on;
+  $('#launcher').classList.toggle('editing', on);
+  const b = $('#ln-edit');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+  b.textContent = on ? '✓ GOTOWE' : '✎ EDYTUJ';
+  loadLaunchers();
+}
+$('#ln-edit').onclick = () => setLnEditing(!lnEditing);
+
 async function runLauncher(id) {
   const l = launchers.find((x) => x.id === id); if (!l) return;
   const btn = $(`.ln-btn[data-id="${CSS.escape(id)}"]`);
@@ -118,15 +138,64 @@ async function runLauncher(id) {
   const r = await hx.launcher.launch(id);
   if (r?.error) setCmd('błąd: ' + r.error);
 }
-$('#ln-list').addEventListener('click', (e) => {
-  const b = e.target.closest('.ln-btn'); if (b) runLauncher(b.dataset.id);
+async function deleteLauncher(id) {
+  const l = launchers.find((x) => x.id === id); if (!l) return;
+  if (!confirm(`Usunąć skrót „${l.name}”?`)) return;
+  await hx.launcher.remove(id);
+  loadLaunchers();
+}
+$('#ln-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('.ln-btn'); if (!b) return;
+  const id = b.dataset.id;
+  const tool = e.target.closest('[data-act]');
+  if (tool) {
+    e.stopPropagation();
+    const act = tool.dataset.act;
+    if (act === 'edit') openLauncherModal(launchers.find((x) => x.id === id));
+    else if (act === 'del') deleteLauncher(id);
+    else { await hx.launcher.move(id, act === 'left' ? -1 : 1); loadLaunchers(); }
+    return;
+  }
+  if (lnEditing) openLauncherModal(launchers.find((x) => x.id === id));
+  else runLauncher(id);
 });
-$('#ln-list').addEventListener('contextmenu', async (e) => {
+$('#ln-list').addEventListener('keydown', (e) => {
+  const b = e.target.closest('.ln-btn');
+  if (b && e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); }
+});
+$('#ln-list').addEventListener('contextmenu', (e) => {
   const b = e.target.closest('.ln-btn'); if (!b) return;
   e.preventDefault();
-  const r = await hx.launcher.menu(b.dataset.id);
-  if (r === 'edit') openLauncherModal(launchers.find((x) => x.id === b.dataset.id));
-  if (r === 'changed') loadLaunchers();
+  hx.launcher.menu(b.dataset.id);
+});
+hx.launcher.onEdit((id) => openLauncherModal(launchers.find((x) => x.id === id)));
+hx.launcher.onChanged(() => loadLaunchers());
+
+// drag to reorder (edit mode)
+let dragId = null;
+$('#ln-list').addEventListener('dragstart', (e) => {
+  const b = e.target.closest('.ln-btn'); if (!b || !lnEditing) return;
+  dragId = b.dataset.id; b.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/x-launcher', dragId);
+});
+$('#ln-list').addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.ln-btn').forEach((x) => x.classList.remove('dragging', 'drop-before')); });
+$('#ln-list').addEventListener('dragover', (e) => {
+  if (!dragId) return;
+  e.preventDefault(); e.stopPropagation();
+  document.querySelectorAll('.ln-btn').forEach((x) => x.classList.remove('drop-before'));
+  e.target.closest('.ln-btn')?.classList.add('drop-before');
+});
+$('#ln-list').addEventListener('drop', async (e) => {
+  if (!dragId) return;
+  e.preventDefault(); e.stopPropagation();
+  const target = e.target.closest('.ln-btn');
+  const ids = launchers.map((l) => l.id).filter((x) => x !== dragId);
+  const at = target ? ids.indexOf(target.dataset.id) : ids.length;
+  ids.splice(at < 0 ? ids.length : at, 0, dragId);
+  dragId = null;
+  await hx.launcher.reorder(ids);
+  loadLaunchers();
 });
 
 const modal = $('#ln-modal');
@@ -138,6 +207,7 @@ function openLauncherModal(item) {
   $('#ln-name').value = item?.name || '';
   $('#ln-path').value = item?.path || '';
   $('#ln-args').value = item?.args || '';
+  $('#ln-delete').hidden = !item;
   modal.hidden = false;
   (item ? $('#ln-name') : $('#ln-path')).focus();
 }
@@ -145,6 +215,7 @@ function closeModal() { modal.hidden = true; }
 const baseName = (p) => (p.split(/[\\/]/).pop() || '').replace(/\.(exe|lnk|bat|cmd|url|msc)$/i, '');
 $('#ln-add').onclick = () => openLauncherModal(null);
 $('#ln-cancel').onclick = closeModal;
+$('#ln-delete').onclick = async () => { const id = editingId; closeModal(); await deleteLauncher(id); };
 modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 $('#ln-browse').onclick = async () => {
   const p = await hx.launcher.pick();
@@ -159,11 +230,12 @@ $('#ln-form').addEventListener('submit', async (e) => {
   closeModal();
   loadLaunchers();
 });
-// drag & drop .exe / .lnk onto the bar
+// drag & drop .exe / .lnk from Explorer onto the bar
 const bar = $('#launcher');
-bar.addEventListener('dragover', (e) => { e.preventDefault(); bar.classList.add('drop'); });
+bar.addEventListener('dragover', (e) => { if (dragId) return; e.preventDefault(); bar.classList.add('drop'); });
 bar.addEventListener('dragleave', () => bar.classList.remove('drop'));
 bar.addEventListener('drop', async (e) => {
+  if (dragId) return;
   e.preventDefault(); bar.classList.remove('drop');
   for (const f of e.dataTransfer.files) {
     const p = hx.launcher.pathForFile(f);
@@ -570,7 +642,7 @@ async function loadNotes() {
 // ============================================================ shortcuts
 document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (e.key === 'Escape') { pop.hidden = true; if (!modal.hidden) closeModal(); return; }
+  if (e.key === 'Escape') { closePop(); if (!modal.hidden) closeModal(); else if (lnEditing) setLnEditing(false); return; }
   if (e.altKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) {
     const l = launchers[Number(e.key) - 1];
     if (l) { e.preventDefault(); runLauncher(l.id); }
