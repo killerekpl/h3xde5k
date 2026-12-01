@@ -31,4 +31,4 @@ npm start            # uruchom w trybie deweloperskim
 npm run dist         # zbuduj dist\*.exe (na Windows)
 npm run build:editor # przebuduj paczkę edytora (Toast UI) po aktualizacji zależności
 ```
-Wydanie: wypchnij tag `vX.Y.Z`. GitHub Actions zbuduje instalator i wersję portable, a potem doda je do Releases.
+Wydanie: podbij `version` w `package.json` i wypchnij na `main`. GitHub Actions zbuduje na Windowsie instalator i wersję portable, a potem opublikuje je jako `vX.Y.Z` w Releases.
