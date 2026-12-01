@@ -695,7 +695,7 @@ ipcMain.handle('snippets:save', (_e, list) => {
 });
 // ---------------------------------------------------------------- settings screen helpers
 ipcMain.handle('settings:full', () => ({
-  ...publicSettings(), imgwRegion: settings.imgwRegion || '02',
+  ...publicSettings(), imgwRegion: settings.imgwRegion || '02', layout: settings.layout || null,
   portable: !!process.env.PORTABLE_EXECUTABLE_FILE, userDir: USER_DIR, exe: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
 }));
 ipcMain.handle('settings:apply', (_e, patch) => {
@@ -703,6 +703,7 @@ ipcMain.handle('settings:apply', (_e, patch) => {
     settings.city = { name: String(patch.city.name || '').slice(0, 60) || 'Miasto', lat: +patch.city.lat, lon: +patch.city.lon };
   }
   if ('imgwRegion' in patch && /^\d{2}$/.test(patch.imgwRegion)) settings.imgwRegion = patch.imgwRegion;
+  if (patch.layout && Array.isArray(patch.layout.cols)) settings.layout = patch.layout;
   if ('startHidden' in patch) settings.startHidden = !!patch.startHidden;
   if ('closeToTray' in patch) settings.closeToTray = !!patch.closeToTray;
   saveSettings();

@@ -45,6 +45,7 @@
     <span class="grow"></span>
     <button type="button" class="linkbtn upd" id="st-update" hidden></button>
     <button type="button" class="linkbtn" id="st-autostart" title="Uruchamianie razem z Windows">AUTOSTART: —</button>
+    <button type="button" class="linkbtn" id="st-layout" title="Układ dashboardu: ukrywanie, przesuwanie i szerokość paneli">▦ UKŁAD</button>
     <div class="theme-wrap">
       <button type="button" class="linkbtn" id="st-theme" aria-haspopup="true" aria-expanded="false">MOTYW: <b id="st-theme-name">MATRIX</b> ▾</button>
       <div class="popover" id="theme-pop" hidden>
@@ -81,6 +82,7 @@
     <button type="button" class="ln-add" id="ln-add" title="Dodaj skrót (możesz też przeciągnąć tu plik .exe / .lnk)">+ DODAJ</button>
   </nav>
 
+  <div class="dash-bar" id="dash-bar" hidden></div>
   <main class="grid" id="view-dash">
     <!-- COL 1 -->
     <div class="col scroll">
@@ -533,5 +535,6 @@
 <script src="local.js"></script>
 <script src="snippets.js"></script>
 <script src="settings.js"></script>
+<script src="layout.js"></script>
 </body>
 </html>

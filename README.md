@@ -35,6 +35,7 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
 - **RSS** z kategoriami Polska, Świat, Tech, Kosmos i Cyber. Odświeża się co 5 minut.
 - **Sieć:** publiczne i lokalne IP, dostawca internetu oraz **speedtest** przez Cloudflare.
 - **Motywy kolorystyczne:** MATRIX, BLOOD, ICE, AMBER, NEON, CYBER i MONO. Zmiana skali interfejsu: `Ctrl + / − / 0` albo Ctrl + kółko myszy.
+- **Własny układ dashboardu** (`▦ UKŁAD` w pasku statusu): ukrywanie paneli, przeciąganie ich między kolumnami za `⠿`, dodawanie kolumn, zmiana szerokości krawędzią między kolumnami (podwójny klik wyrównuje), reset do domyślnego.
 - Autostart z Windows, chowanie do zasobnika, jedna instancja.
 
 ## Ustawienia i aktualizacje
