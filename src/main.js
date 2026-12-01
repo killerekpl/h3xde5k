@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Tray, Menu, shell, net, nativeImage, screen, dialog, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, shell, net, nativeImage, screen, dialog, globalShortcut, protocol } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -476,64 +476,13 @@ function scheduleRss(minutes) {
   rssTimer = setTimeout(() => refreshRss(), minutes * 60 * 1000);
 }
 
-// ---------------------------------------------------------------- notes (.md files)
+// ---------------------------------------------------------------- notes (.md files, folders, import)
 function ensureNotesDir() {
   fs.mkdirSync(settings.notesDir, { recursive: true });
   return settings.notesDir;
 }
-function slug(s) {
-  const map = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z' };
-  return (s || '').toLowerCase().replace(/[ąćęłńóśźż]/g, (c) => map[c])
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'notatka';
-}
-function titleOf(body) {
-  const first = (body || '').split('\n').find((l) => l.trim()) || '';
-  return first.replace(/^#+\s*/, '').trim() || 'bez tytułu';
-}
-function safeNotePath(id) {
-  const base = path.basename(String(id));
-  if (!base.endsWith('.md')) throw new Error('Nieprawidłowa nazwa pliku');
-  return path.join(ensureNotesDir(), base);
-}
-function uniqueName(base) {
-  const dir = ensureNotesDir();
-  let name = base + '.md'; let i = 2;
-  while (fs.existsSync(path.join(dir, name))) name = `${base}-${i++}.md`;
-  return name;
-}
-function listNotes() {
-  const dir = ensureNotesDir();
-  let files = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.md'));
-  if (!files.length) {
-    const welcome = '# Witaj w H3XDE5K\n\n## Skróty\n- Ctrl+N — nowa notatka\n- Ctrl+S — zapisz\n- Ctrl+M — tryb WYSIWYG / Markdown\n- Alt+1..9 — uruchom skrót z paska\n- Ctrl + / − — skala interfejsu\n- Ctrl+T — speedtest\n- F5 — odśwież RSS\n\n## Do zrobienia\n- [ ] Napisać pierwszą notatkę\n- [x] Zainstalować H3XDE5K\n\n> Notatki to zwykłe pliki .md w folderze Dokumenty\\H3XDE5K\\notes.\n\n```\nipconfig /all\n```\n\n#start';
-    fs.writeFileSync(path.join(dir, 'witaj-w-h3xde5k.md'), welcome, 'utf8');
-    files = ['witaj-w-h3xde5k.md'];
-  }
-  return files.map((f) => {
-    const p = path.join(dir, f);
-    const st = fs.statSync(p);
-    return { id: f, body: fs.readFileSync(p, 'utf8'), mtime: st.mtimeMs };
-  }).sort((a, b) => b.mtime - a.mtime);
-}
-function saveNote(id, body) {
-  const p = safeNotePath(id);
-  fs.writeFileSync(p, body, 'utf8');
-  // keep the file name in step with the title
-  const wanted = slug(titleOf(body));
-  const current = path.basename(p, '.md').replace(/-\d+$/, '');
-  if (wanted !== current) {
-    const name = uniqueName(wanted);
-    fs.renameSync(p, path.join(ensureNotesDir(), name));
-    return { id: name, mtime: Date.now() };
-  }
-  return { id: path.basename(p), mtime: Date.now() };
-}
-function createNote() {
-  const name = uniqueName('nowa-notatka');
-  const body = '# Nowa notatka\n\n';
-  fs.writeFileSync(path.join(ensureNotesDir(), name), body, 'utf8');
-  return { id: name, body, mtime: Date.now() };
-}
+const notes = require('./notes')({ getDir: () => settings.notesDir, getWin: () => win });
+protocol.registerSchemesAsPrivileged([{ scheme: 'h3x-note', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 // ---------------------------------------------------------------- speedtest (Cloudflare)
 let speedAbort = null;
@@ -622,10 +571,11 @@ ipcMain.handle('ip:get', () => getIp());
 ipcMain.handle('rss:get', (_e, force) => (force || !rssCache.fetchedAt ? refreshRss(true) : rssCache));
 ipcMain.handle('rss:editFeeds', () => { loadFeedsConfig(); return shell.openPath(FEEDS_FILE); });
 
-ipcMain.handle('notes:list', () => listNotes());
-ipcMain.handle('notes:save', (_e, id, body) => saveNote(id, String(body ?? '')));
-ipcMain.handle('notes:create', () => createNote());
-ipcMain.handle('notes:delete', async (_e, id) => { await shell.trashItem(safeNotePath(id)); return true; });
+ipcMain.handle('notes:list', () => notes.list());
+ipcMain.handle('notes:save', (_e, id, body) => notes.save(id, String(body ?? '')));
+ipcMain.handle('notes:create', (_e, folder) => notes.create(folder || ''));
+ipcMain.handle('notes:delete', async (_e, id) => { await shell.trashItem(notes.abs(id)); return true; });
+ipcMain.handle('notes:import', async (_e, src) => { try { return await notes.importFolder(src || null); } catch (e) { return { error: String(e.message || e) }; } });
 ipcMain.handle('notes:openDir', () => shell.openPath(ensureNotesDir()));
 
 ipcMain.handle('speed:start', () => runSpeedtest());
@@ -743,6 +693,7 @@ app.whenReady().then(() => {
   // first run: migrate + register autostart (default on)
   if (!fs.existsSync(SETTINGS_FILE)) { migrateFromNexus(); saveSettings(); }
   applyAutostart();
+  notes.registerProtocol();
   createWindow();
   createTray();
   refreshRss(true);

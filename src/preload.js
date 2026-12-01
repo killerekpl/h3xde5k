@@ -29,7 +29,8 @@ contextBridge.exposeInMainWorld('hx', {
   notes: {
     list: () => ipcRenderer.invoke('notes:list'),
     save: (id, body) => ipcRenderer.invoke('notes:save', id, body),
-    create: () => ipcRenderer.invoke('notes:create'),
+    create: (folder) => ipcRenderer.invoke('notes:create', folder || ''),
+    importNotes: (src) => ipcRenderer.invoke('notes:import', src || null),
     remove: (id) => ipcRenderer.invoke('notes:delete', id),
     openDir: () => ipcRenderer.invoke('notes:openDir')
   },
@@ -66,6 +67,8 @@ contextBridge.exposeInMainWorld('hx', {
     resize: (connId, cols, rows) => ipcRenderer.send('ssh:resize', connId, cols, rows),
     close: (connId) => ipcRenderer.invoke('ssh:close', connId),
     stats: (connId) => ipcRenderer.invoke('ssh:stats', connId),
+    importSessions: (kind) => ipcRenderer.invoke('ssh:import', kind),
+    onTunnels: on('ssh:tunnels'),
     onData: on('ssh:data'),
     onStatus: on('ssh:status'),
     onOpen: on('ssh:open')

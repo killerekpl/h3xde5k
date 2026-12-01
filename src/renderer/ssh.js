@@ -139,6 +139,7 @@
     $('#ss-key').value = v.keyPath || '';
     $('#ss-startup').value = v.startup || '';
     $('#ss-keepalive').checked = v.keepalive !== false;
+    renderTunRows(v.tunnels || []);
     $('#ss-pw-state').textContent = s?.hasPassword ? '· zapisane ✓' : '';
     $('#ss-pp-state').textContent = s?.hasPassphrase ? '· zapisane ✓' : '';
     $('#ss-pw-forget').hidden = !s?.hasPassword;
@@ -149,6 +150,42 @@
   }
   const closeSs = () => { ssModal.hidden = true; };
   $('#ssh-new').onclick = () => openSessionDialog(null);
+
+  // tunnels editor
+  const TUN_HINT = { L: 'lokalny port → host:port widziany z serwera', R: 'port na serwerze → host:port u Ciebie', D: 'SOCKS5 proxy na lokalnym porcie (przeglądarka, curl)' };
+  function tunRow(t = { type: 'L', bindPort: '', destHost: '', destPort: '' }) {
+    return `<div class="tun-row">
+      <select class="qk-sel" data-f="type" aria-label="Typ tunelu">
+        <option value="L"${t.type === 'L' ? ' selected' : ''}>-L lokalny</option>
+        <option value="R"${t.type === 'R' ? ' selected' : ''}>-R zdalny</option>
+        <option value="D"${t.type === 'D' ? ' selected' : ''}>-D SOCKS</option>
+      </select>
+      <input type="number" data-f="bindPort" min="1" max="65535" placeholder="port" value="${esc(t.bindPort || '')}" aria-label="Port nasłuchu">
+      <span class="arrow">→</span>
+      <input type="text" data-f="destHost" placeholder="host docelowy" value="${esc(t.destHost || '')}" aria-label="Host docelowy" spellcheck="false">
+      <input type="number" data-f="destPort" min="1" max="65535" placeholder="port" value="${esc(t.destPort || '')}" aria-label="Port docelowy">
+      <button type="button" class="ln-tool del" data-tdel aria-label="Usuń tunel">✕</button>
+      <span class="tun-hint">${TUN_HINT[t.type] || ''}</span>
+    </div>`;
+  }
+  function syncTunRow(row) {
+    const type = row.querySelector('[data-f=type]').value;
+    row.classList.toggle('socks', type === 'D');
+    row.querySelector('.tun-hint').textContent = TUN_HINT[type];
+  }
+  function renderTunRows(list) {
+    $('#ss-tun').innerHTML = list.map(tunRow).join('');
+    $('#ss-tun').querySelectorAll('.tun-row').forEach(syncTunRow);
+  }
+  function readTunRows() {
+    return [...$('#ss-tun').querySelectorAll('.tun-row')].map((r) => {
+      const g = (f) => r.querySelector(`[data-f=${f}]`).value.trim();
+      return { type: g('type'), bindPort: g('bindPort'), destHost: g('destHost'), destPort: g('destPort'), bindHost: '127.0.0.1' };
+    }).filter((t) => t.bindPort && (t.type === 'D' || (t.destHost && t.destPort)));
+  }
+  $('#ss-tun-add').onclick = () => { $('#ss-tun').insertAdjacentHTML('beforeend', tunRow()); syncTunRow($('#ss-tun').lastElementChild); $('#ss-tun').lastElementChild.querySelector('[data-f=bindPort]').focus(); };
+  $('#ss-tun').addEventListener('click', (e) => { if (e.target.closest('[data-tdel]')) e.target.closest('.tun-row').remove(); });
+  $('#ss-tun').addEventListener('change', (e) => { const r = e.target.closest('.tun-row'); if (r) syncTunRow(r); });
   $('#ss-cancel').onclick = closeSs;
   ssModal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSs(); });
   ssModal.addEventListener('mousedown', (e) => { if (e.target === ssModal) closeSs(); });
@@ -173,7 +210,8 @@
       keyPath: $('#ss-key').value.trim(),
       color: ssColor,
       startup: $('#ss-startup').value,
-      keepalive: $('#ss-keepalive').checked
+      keepalive: $('#ss-keepalive').checked,
+      tunnels: readTunRows()
     };
     const secret = {};
     if (session.auth === 'password' && $('#ss-pw').value && $('#ss-pw-save').checked) secret.password = $('#ss-pw').value;
@@ -226,15 +264,43 @@
   window.addEventListener('h3x-theme', () => { tabs.forEach((t) => { t.term.options.theme = termTheme(); }); });
   window.h3xTermTheme = termTheme;
 
+  // split view: two panes (L/R); the focused pane receives newly activated tabs
+  let split = false; let paneL = null; let paneR = null; let focusPane = 'L';
+  const visibleTabs = () => tabs.filter((t) => (split ? t.tid === paneL || t.tid === paneR : t.tid === activeTid));
   function fitActive() {
-    const t = activeTab(); if (!t || $('#view-ssh').hidden) return;
-    try { t.fit.fit(); } catch { /* not visible yet */ }
+    if ($('#view-ssh').hidden) return;
+    for (const t of visibleTabs()) { try { t.fit.fit(); } catch { /* not visible yet */ } }
+  }
+  function layout() {
+    const terms = $('#ssh-terms');
+    terms.classList.toggle('split', split);
+    for (const t of tabs) {
+      const side = split ? (t.tid === paneL ? 'left' : t.tid === paneR ? 'right' : null) : (t.tid === activeTid ? 'full' : null);
+      t.el.hidden = !side;
+      t.el.classList.toggle('left', side === 'left');
+      t.el.classList.toggle('right', side === 'right');
+      t.el.classList.toggle('focus', split && t.tid === activeTid);
+    }
+    $('#ssh-pane-hint').hidden = !(split && tabs.length && !paneR);
+    $('#split-toggle').classList.toggle('on', split);
+    $('#split-toggle').setAttribute('aria-pressed', String(split));
+  }
+  function setSplit(on) {
+    split = on;
+    if (on) {
+      paneL = activeTid;
+      paneR = tabs.find((t) => t.tid !== activeTid)?.tid ?? null;
+      focusPane = paneR ? 'L' : 'R';
+    } else { paneL = paneR = null; }
+    store.set('sshSplit', on ? '1' : '0');
+    layout(); renderTabs();
+    requestAnimationFrame(() => { fitActive(); activeTab()?.term.focus(); });
   }
   new ResizeObserver(() => fitActive()).observe($('#ssh-terms'));
 
   function renderTabs() {
     $('#ssh-tabs').innerHTML = tabs.map((t) =>
-      `<div class="stab${t.tid === activeTid ? ' on' : ''}" role="tab" aria-selected="${t.tid === activeTid}" tabindex="0" data-tid="${t.tid}" style="${t.color ? `--tabc:${esc(t.color)}` : ''}" title="${esc(t.label)}">
+      `<div class="stab${t.tid === activeTid ? ' on' : ''}${split && (t.tid === paneL || t.tid === paneR) && t.tid !== activeTid ? ' vis' : ''}" role="tab" aria-selected="${t.tid === activeTid}" tabindex="0" data-tid="${t.tid}" style="${t.color ? `--tabc:${esc(t.color)}` : ''}" title="${esc(t.label)}">
         <span class="st ${t.state}"></span><span>${esc(t.name)}</span>
         <button type="button" class="x" data-close="${t.tid}" aria-label="Zamknij zakładkę">✕</button>
       </div>`).join('');
@@ -254,7 +320,9 @@
       const s = Math.floor((Date.now() - t.since) / 1000);
       since = ` · ${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
     }
-    $('#ssh-st').textContent = `${st} · ${t.label}${since}${t.fp ? ' · ' + t.fp : ''}`;
+    const tun = (t.tunnels || []).map((x) => `${x.state === 'ok' ? '⇄' : x.state === 'error' ? '✕' : '…'} ${x.spec}${x.active ? ` (${x.active})` : ''}${x.error ? ' — ' + x.error : ''}`).join('   ');
+    $('#ssh-st').textContent = `${st} · ${t.label}${since}${tun ? ' · ' + tun : t.fp ? ' · ' + t.fp : ''}`;
+    $('#ssh-st').title = [t.fp, ...(t.tunnels || []).map((x) => x.spec + (x.error ? ' — ' + x.error : ''))].filter(Boolean).join('\n');
   }
   setInterval(() => { if (!$('#view-ssh').hidden) renderStatus(); }, 1000);
 
@@ -264,8 +332,15 @@
     sendToTerminal: (text) => { const t = activeTab(); if (t?.connId && t.state === 'ready') { hx.ssh.write(t.connId, text); t.term.focus(); } }
   };
   function activate(tid) {
+    if (split) {
+      if (tid === paneL) focusPane = 'L';
+      else if (tid === paneR) focusPane = 'R';
+      else if (paneL == null) { paneL = tid; focusPane = 'L'; }
+      else if (paneR == null || focusPane === 'R') { paneR = tid; focusPane = 'R'; }
+      else paneL = tid;
+    }
     activeTid = tid;
-    tabs.forEach((t) => { t.el.hidden = t.tid !== tid; });
+    layout();
     renderTabs();
     requestAnimationFrame(() => { fitActive(); activeTab()?.term.focus(); });
     const t = activeTab();
@@ -279,8 +354,10 @@
     if (t.connId) await hx.ssh.close(t.connId);
     t.term.dispose(); t.el.remove();
     tabs.splice(i, 1);
-    if (activeTid === tid) activeTid = tabs[Math.min(i, tabs.length - 1)]?.tid ?? null;
-    if (activeTid) activate(activeTid); else { renderTabs(); emitActive(); }
+    if (paneR === tid) { paneR = null; focusPane = 'L'; }
+    if (paneL === tid) { paneL = paneR; paneR = null; focusPane = 'L'; }
+    if (activeTid === tid) activeTid = (split ? paneL : null) ?? tabs[Math.min(i, tabs.length - 1)]?.tid ?? null;
+    if (activeTid) activate(activeTid); else { layout(); renderTabs(); emitActive(); }
   }
   $('#ssh-tabs').addEventListener('click', (e) => {
     const c = e.target.closest('[data-close]');
@@ -324,6 +401,7 @@
     term.loadAddon(fit);
     term.loadAddon(new WebLinksAddon.WebLinksAddon((ev, uri) => { if (ev.ctrlKey) hx.openExternal(uri); }));
     term.open(el);
+    term.textarea?.addEventListener('focus', () => { if (split && activeTid !== t.tid) activate(t.tid); });
     const label = `${s.username ? s.username + '@' : ''}${s.host}${s.port !== 22 ? ':' + s.port : ''}`;
     const t = { tid: ++tidSeq, sessionId: id, connId: null, term, fit, el, state: 'connecting', name: s.name, color: s.color, label, since: 0, fp: '' };
     tabs.push(t);
@@ -347,6 +425,7 @@
       if (e.ctrlKey && e.key === 'Tab') { cycleTab(e.shiftKey ? -1 : 1); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyW') { closeTab(t.tid); return false; }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyF') { window.toggleSftp?.(); return false; }
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyD') { setSplit(!split); return false; }
       if (e.ctrlKey && !e.shiftKey && ['1', '2', '3', '4'].includes(e.key)) return false;
       return true;
     });
@@ -395,6 +474,25 @@
       if (t.tid === activeTid) emitActive();
     }
   });
+  hx.ssh.onTunnels(({ connId, list }) => { const t = byConn(connId); if (t) { t.tunnels = list; renderStatus(); } });
+  $('#split-toggle').onclick = () => setSplit(!split);
+  $('#ssh-pane-hint').onclick = () => { focusPane = 'R'; };
+
+  // import sessions from PuTTY / MobaXterm
+  const impPop = $('#ssh-imp-pop');
+  $('#ssh-import').onclick = (e) => { e.stopPropagation(); impPop.hidden = !impPop.hidden; };
+  document.addEventListener('mousedown', (e) => { if (!impPop.hidden && !e.target.closest('#ssh-imp-wrap')) impPop.hidden = true; });
+  impPop.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-imp]'); if (!b) return;
+    impPop.hidden = true;
+    setCmd('import sesji: ' + b.textContent);
+    const r = await hx.ssh.importSessions(b.dataset.imp);
+    if (r?.canceled) return;
+    if (r?.error) { alert('Import nie powiódł się: ' + r.error); return; }
+    await loadSessions();
+    alert(r.found ? `${r.source}: znaleziono ${r.found} sesji SSH\n• dodano: ${r.added}\n• pominięto (już istnieją): ${r.skipped}\n\nHasła nie są importowane — aplikacja zapyta o nie przy pierwszym połączeniu.` : `${r.source}: nie znaleziono sesji SSH.${b.dataset.imp === 'moba' ? '\n\nW MobaXterm możesz też wyeksportować sesje: Sessions → Export sessions (.mxtsessions) i użyć opcji „Z pliku…”.' : ''}`);
+  });
+
   hx.ssh.onOpen((id) => { const s = sessions.find((x) => x.id === id); if (s) openSession(id); else loadSessions().then(() => openSession(id)); });
 
   // quick connect: user@host[:port]
@@ -478,5 +576,6 @@
   window.addEventListener('beforeunload', (e) => { if (tabs.some((t) => t.state === 'ready')) { /* sessions die with the window */ } });
 
   loadSessions();
+  if (store.get('sshSplit', '0') === '1') setSplit(true);
   setView(store.get('view', 'dash'));
 })();

@@ -2,7 +2,7 @@
 <html lang="pl" data-theme="matrix">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: h3x-note:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
 <title>H3XDE5K</title>
 <link rel="stylesheet" href="vendor/toastui-editor.css">
 <link rel="stylesheet" href="vendor/toastui-editor-dark.css">
@@ -146,6 +146,7 @@
       <div class="ph">
         <span class="ph-title">[04] NOTATKI</span>
         <span class="ph-meta">
+          <button type="button" class="icon-btn" id="nt-import" aria-label="Importuj notatki z Obsidiana lub Joplina" title="Importuj z Obsidiana / Joplina (eksport MD)">⇩</button>
           <button type="button" class="icon-btn" id="nt-dir" aria-label="Otwórz folder notatek" title="Otwórz folder notatek"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
           <button type="button" class="icon-btn solid" id="nt-new" aria-label="Nowa notatka (Ctrl+N)" title="Nowa notatka (Ctrl+N)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         </span>
@@ -182,7 +183,18 @@
     <aside class="panel ssh-side">
       <div class="ph">
         <span class="ph-title">[SSH] SESJE</span>
-        <span class="ph-meta"><button type="button" class="icon-btn solid" id="ssh-new" aria-label="Nowa sesja" title="Nowa sesja"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+        <span class="ph-meta">
+          <span class="imp-wrap" id="ssh-imp-wrap">
+            <button type="button" class="icon-btn" id="ssh-import" aria-haspopup="true" aria-label="Importuj sesje" title="Importuj sesje z PuTTY / MobaXterm">⇩</button>
+            <div class="popover imp-pop" id="ssh-imp-pop" hidden>
+              <div class="pop-title">// import sesji SSH</div>
+              <button type="button" class="sf-btn" data-imp="moba">MobaXterm (automatycznie)</button>
+              <button type="button" class="sf-btn" data-imp="putty">PuTTY (z rejestru Windows)</button>
+              <button type="button" class="sf-btn" data-imp="file">Z pliku… (.ini · .mxtsessions · .reg)</button>
+              <div class="muted small">Duplikaty (ten sam host, port i użytkownik) są pomijane. Hasła nie są importowane.</div>
+            </div>
+          </span>
+          <button type="button" class="icon-btn solid" id="ssh-new" aria-label="Nowa sesja" title="Nowa sesja"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
       </div>
       <div class="search">
         <label class="search-box"><span class="c-acc">&gt;</span><span class="sr">Szukaj sesji</span><input type="text" id="ssh-q" placeholder="szukaj hosta..." spellcheck="false"></label>
@@ -199,6 +211,7 @@
           <label class="sr" for="ssh-quick-in">Szybkie połączenie</label>
           <input type="text" id="ssh-quick-in" placeholder="user@host[:port]" spellcheck="false">
         </form>
+        <button type="button" class="tab" id="split-toggle" aria-pressed="false" title="Podział ekranu na dwa terminale (Ctrl+Shift+D)">⫴ SPLIT</button>
         <button type="button" class="tab" id="stats-toggle" aria-pressed="true" title="Statystyki serwera (CPU, RAM, dyski)">STATY</button>
         <button type="button" class="tab" id="sftp-toggle" aria-pressed="false" title="Panel plików SFTP (Ctrl+Shift+F)">SFTP</button>
         <button type="button" class="icon-btn" id="term-fs-down" aria-label="Mniejsza czcionka terminala" title="Mniejsza czcionka">A−</button>
@@ -207,6 +220,7 @@
       <div class="srv-stats" id="srv-stats" hidden></div>
       <div class="ssh-body">
         <div class="ssh-terms" id="ssh-terms">
+          <button type="button" class="pane-hint" id="ssh-pane-hint" hidden>prawy panel: kliknij zakładkę albo otwórz sesję (podwójny klik na liście)</button>
         <div class="ssh-empty" id="ssh-empty">
           <pre class="ascii" aria-hidden="true">
  ██╗  ██╗██████╗ ██╗  ██╗
@@ -378,6 +392,10 @@
         </div>
         <label class="field span2"><span>Komenda po zalogowaniu (opcjonalnie)</span><input type="text" id="ss-startup" placeholder="np. cd /var/log &amp;&amp; tail -f syslog"></label>
         <div class="field span2"><span>Kolor znacznika</span><div class="colors" id="ss-colors" role="radiogroup" aria-label="Kolor znacznika"></div></div>
+        <div class="field span2"><span>Tunele SSH (port forwarding) — uruchamiane razem z połączeniem</span>
+          <div class="tun-list" id="ss-tun"></div>
+          <button type="button" class="btn-ghost" id="ss-tun-add" style="align-self:flex-start">+ TUNEL</button>
+        </div>
         <label class="check span2"><input type="checkbox" id="ss-keepalive" checked> keepalive (utrzymuj połączenie, co 15 s)</label>
       </div>
       <div class="modal-foot">
@@ -447,6 +465,7 @@
   </div>
 </div>
 
+<script src="vendor/purify.min.js"></script>
 <script src="vendor/toastui-all.js"></script>
 <script src="vendor/xterm.js"></script>
 <script src="vendor/addon-fit.js"></script>

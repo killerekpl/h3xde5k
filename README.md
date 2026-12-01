@@ -7,7 +7,11 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
   - logowanie hasłem, kluczem prywatnym, agentem OpenSSH albo Pageantem; hasła szyfrowane przez Windows (DPAPI);
   - weryfikacja klucza serwera (known_hosts) z ostrzeżeniem, gdy klucz się zmieni;
   - szybkie połączenie `user@host:port`, komenda startowa, keepalive, ponowne łączenie Enterem;
-  - przypinanie sesji do paska skrótów (`Alt+1…9`).
+  - przypinanie sesji do paska skrótów (`Alt+1…9`);
+  - **import sesji** (przycisk ⇩): automatycznie z MobaXterm i PuTTY (rejestr) albo z pliku `.ini` / `.mxtsessions` / `.reg`, z zachowaniem folderów;
+  - **tunele SSH** w ustawieniach sesji: `-L` lokalny, `-R` zdalny, `-D` proxy SOCKS5; startują razem z połączeniem, stan widać w pasku na dole;
+  - **podział ekranu** (`⫴ SPLIT` albo `Ctrl+Shift+D`): dwa terminale obok siebie; kliknięta zakładka trafia do aktywnego panelu.
+  - klucze PuTTY: obsługiwane `.ppk` v2 (RSA); inne wyeksportuj w PuTTYgen jako OpenSSH (Conversions → Export OpenSSH key).
 - **Statystyki serwera** (przycisk `STATY` nad terminalem SSH): CPU, load, RAM, swap, najbardziej zapełnione dyski, ruch sieciowy, uptime i system, odświeżane co 4 s przez osobny kanał SSH, bez instalowania czegokolwiek na serwerze (Linux).
 - **Lokalny terminal** (zakładka TERMINAL, `Ctrl+3`): karty z PowerShellem 7, Windows PowerShell, cmd, każdą dystrybucją WSL i Git Bash (wykrywane automatycznie); `Ctrl+Shift+T` nowa karta, `Ctrl+Shift+W` zamknij, Ctrl+C kopiuje zaznaczenie (bez zaznaczenia przerywa jak zwykle).
 - **SFTP** (przycisk `SFTP` albo `Ctrl+Shift+F` w terminalu): panel plików obok terminala:
@@ -20,6 +24,7 @@ Aplikacja na Windows w terminalowym, cyberpunkowym stylu, zbudowana w Electronie
   - **toolbox offline**: Base64/Base64URL/Hex/URL/HTML/ROT13/binarnie, hashe MD5/SHA-1/SHA-256/384/512 (tekst lub upuszczony plik, porównywanie), dekoder JWT (status ważności, bez weryfikacji podpisu), konwerter timestampów, kalkulator podsieci CIDR z podziałem, generator haseł (entropia) i UUID v4;
   - **obserwator CVE**: nowe podatności z NVD i lista aktywnie wykorzystywanych CISA KEV, filtrowane po Twoich słowach kluczowych, z oceną CVSS, oznaczeniem ransomware, licznikiem na zakładce i powiadomieniem o nowych krytycznych.
 - **Skróty do programów.** Pasek u góry: VMware, MobaXterm, PowerShell, cokolwiek chcesz. `+ DODAJ` albo przeciągnij plik `.exe` / `.lnk` na pasek. Prawy klik pozwala edytować, przesunąć albo usunąć skrót. `Alt+1…9` uruchamia skrót z klawiatury.
+- **Import notatek z Obsidiana i Joplina** (przycisk ⇩ nad listą notatek): wskazujesz vault Obsidiana albo folder eksportu Joplina (Plik → Eksportuj wszystko → *MD - Markdown + Front Matter*). Struktura folderów zostaje, obrazki i załączniki są kopiowane i wyświetlane w edytorze, linki `[[wiki]]` i `![[obraz]]` są zamieniane na zwykły Markdown, a tagi z front matter na `#tagi`. Linki do innych notatek otwierasz Ctrl+klikiem.
 - **Notatki z formatowaniem.** Tryb **WYSIWYG** pokazuje pogrubienie, nagłówki, linie, listy, checkboxy, tabele, cytaty i kod tak, jak będą wyglądać. Tryb **MARKDOWN** pokazuje surowy tekst. `A− / A+` zmienia rozmiar czcionki. Notatki to zwykłe pliki `.md` w `Dokumenty\H3XDE5K\notes`.
 - **Pogoda dla Wrocławia** z Open-Meteo: stan bieżący, kolejne godziny i prognoza na 7 dni.
 - **Ostrzeżenia IMGW** dla Dolnego Śląska (burze, oblodzenie, wichury…): pasek w panelu pogody w kolorze stopnia, szczegóły po kliknięciu, powiadomienie Windows przy nowym ostrzeżeniu dla Wrocławia.

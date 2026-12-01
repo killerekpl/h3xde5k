@@ -1,5 +1,5 @@
 'use strict';
-/* global hx, ToastEditor */
+/* global hx, ToastEditor, DOMPurify */
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -484,6 +484,11 @@ const editor = new ToastEditor({
   hideModeSwitch: true,
   autofocus: false,
   placeholder: 'Pisz tutaj…',
+  // same as the built-in sanitizer, but also lets local note images (h3x-note:) through
+  customHTMLSanitizer: (html) => DOMPurify.sanitize(html, {
+    ADD_ATTR: ['rel', 'target', 'contenteditable'],
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|h3x-note|data):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i
+  }),
   toolbarItems: [
     ['heading', 'bold', 'italic', 'strike'],
     ['hr', 'quote'],
@@ -505,27 +510,74 @@ function tagOf(body) {
 const dateOf = (ms) => { const d = new Date(ms); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`; };
 const current = () => notes.find((n) => n.id === selected);
 
+let notesCollapsed = new Set(JSON.parse(store.get('notesCollapsed', '[]')));
+const noteDir = (id) => (id.includes('/') ? id.slice(0, id.lastIndexOf('/')) : '');
+function noteRow(n, showFolder) {
+  const on = n.id === selected;
+  return `<button type="button" class="note${on ? ' on' : ''}${n.folder ? ' nested' : ''}" data-id="${esc(n.id)}" title="${esc(n.id)}">
+    <span class="r1"><span>${on ? '▶' : '·'}</span><span class="tt">${esc(titleOf(n.body))}</span></span>
+    <span class="r2"><span class="trunc">${esc(showFolder && n.folder ? n.folder + ' · ' : '')}${esc(tagOf(n.body))}</span><span>${dateOf(n.mtime)}</span></span>
+  </button>`;
+}
 function renderList() {
   const q = $('#nt-q').value.trim().toLowerCase();
-  const list = notes.filter((n) => !q || n.body.toLowerCase().includes(q));
-  $('#nt-list').innerHTML = list.map((n) => {
-    const on = n.id === selected;
-    return `<button type="button" class="note${on ? ' on' : ''}" data-id="${esc(n.id)}">
-      <span class="r1"><span>${on ? '▶' : '·'}</span><span class="tt">${esc(titleOf(n.body))}</span></span>
-      <span class="r2"><span>${esc(tagOf(n.body))}</span><span>${dateOf(n.mtime)}</span></span>
-    </button>`;
-  }).join('') || '<div class="empty">brak wyników</div>';
+  const list = notes.filter((n) => !q || n.body.toLowerCase().includes(q) || n.id.toLowerCase().includes(q));
+  let html = '';
+  if (q || !notes.some((n) => n.folder)) {
+    html = list.map((n) => noteRow(n, true)).join('');
+  } else {
+    const groups = new Map();
+    for (const n of list) { if (!groups.has(n.folder)) groups.set(n.folder, []); groups.get(n.folder).push(n); }
+    const folders = [...groups.keys()].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b, 'pl')));
+    html = folders.map((f) => {
+      const items = groups.get(f);
+      if (f === '') return items.map((n) => noteRow(n, false)).join('');
+      const col = notesCollapsed.has(f) && !items.some((n) => n.id === selected);
+      const depth = f.split('/').length - 1;
+      return `<button type="button" class="fold nfold" data-nfold="${esc(f)}" aria-expanded="${!col}" style="padding-left:${10 + depth * 10}px">${col ? '▸' : '▾'} ${esc(f.split('/').pop().toUpperCase())}<span class="n">${items.length}</span></button>` +
+        (col ? '' : items.map((n) => noteRow(n, false)).join(''));
+    }).join('');
+  }
+  $('#nt-list').innerHTML = html || '<div class="empty">brak wyników</div>';
   $('#nt-count').textContent = `${list.length} / ${notes.length} notatek`;
 }
 function renderStats(md) {
   const words = md.trim() ? md.trim().split(/\s+/).length : 0;
   $('#ed-stats').textContent = `${md.split('\n').length} l. · ${words} sł.`;
 }
+// relative image paths in notes <-> h3x-note:// URLs the editor can display
+const NOTE_URL = 'h3x-note://n/';
+function joinRel(dir, rel) {
+  const parts = (dir ? dir.split('/') : []);
+  for (const seg of rel.split('/')) { if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg); }
+  return parts.join('/');
+}
+function relFrom(dir, target) {
+  const a = dir ? dir.split('/') : []; const b = target.split('/');
+  let i = 0; while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
+  return [...Array(a.length - i).fill('..'), ...b.slice(i)].join('/');
+}
+const isExternal = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('#') || u.startsWith('//');
+function toEditor(body, id) {
+  const dir = noteDir(id);
+  return body.replace(/(!\[[^\]]*\]\()(<?)([^)\s>]+)(>?)((?:\s+"[^"]*")?\))/g, (all, pre, lt, url, gt, post) => {
+    if (isExternal(url)) return all;
+    let dec; try { dec = decodeURI(url); } catch { dec = url; }
+    return pre + NOTE_URL + encodeURI(joinRel(dir, dec)) + post;
+  });
+}
+function fromEditor(md, id) {
+  const dir = noteDir(id);
+  return md.replace(/h3x-note:\/\/n\/([^)\s"]+)/g, (all, p) => {
+    let dec; try { dec = decodeURI(p); } catch { dec = p; }
+    return encodeURI(relFrom(dir, dec));
+  });
+}
 function loadIntoEditor() {
   const n = current();
   loadingNote = true;
-  editor.setMarkdown(n ? n.body : '', false);
-  lastLoaded = editor.getMarkdown();
+  editor.setMarkdown(n ? toEditor(n.body, n.id) : '', false);
+  lastLoaded = n ? fromEditor(editor.getMarkdown(), n.id) : '';
   dirty = false;
   setTimeout(() => { loadingNote = false; }, 0);
   $('#ed-save').textContent = '';
@@ -536,7 +588,7 @@ function loadIntoEditor() {
 }
 function onEditorChange() {
   const n = current(); if (!n || loadingNote) return;
-  const md = editor.getMarkdown();
+  const md = fromEditor(editor.getMarkdown(), n.id);
   if (md === lastLoaded) return; // nothing really changed (e.g. mode switch)
   n.body = md; dirty = true;
   $('#ed-save').textContent = '○ zapisywanie…';
@@ -581,13 +633,20 @@ async function selectNote(id) {
   renderList(); loadIntoEditor();
 }
 $('#nt-list').addEventListener('click', (e) => {
+  const f = e.target.closest('[data-nfold]');
+  if (f) {
+    const k = f.dataset.nfold;
+    notesCollapsed.has(k) ? notesCollapsed.delete(k) : notesCollapsed.add(k);
+    store.set('notesCollapsed', JSON.stringify([...notesCollapsed]));
+    return renderList();
+  }
   const b = e.target.closest('.note'); if (b) selectNote(b.dataset.id);
 });
 $('#nt-q').addEventListener('input', renderList);
 
 async function newNote() {
   await saveSoon.flush();
-  const n = await hx.notes.create();
+  const n = await hx.notes.create(current()?.folder || '');
   notes.unshift(n);
   $('#nt-q').value = '';
   selected = n.id;
@@ -629,12 +688,33 @@ applyFs();
 setEdMode(store.get('edMode', 'wysiwyg'));
 
 // links inside notes open in the browser (Ctrl+klik in WYSIWYG, normal click in preview)
+// links to other notes (relative .md) open that note; everything else goes to the browser
 $('#ed-host').addEventListener('click', (e) => {
   const a = e.target.closest('a[href]');
   if (!a) return;
   const inPreview = !!e.target.closest('.toastui-editor-md-preview');
-  if (inPreview || e.ctrlKey) { e.preventDefault(); hx.openExternal(a.href); }
+  if (!inPreview && !e.ctrlKey) return;
+  e.preventDefault();
+  const raw = a.getAttribute('href') || '';
+  if (!isExternal(raw) && /\.md(#.*)?$/i.test(raw)) {
+    let rel; try { rel = decodeURI(raw.replace(/#.*$/, '')); } catch { rel = raw; }
+    const target = joinRel(noteDir(current()?.id || ''), rel);
+    if (notes.some((n) => n.id === target)) { selectNote(target); return; }
+    setCmd('nie znaleziono notatki: ' + target);
+    return;
+  }
+  hx.openExternal(a.href);
 });
+$('#nt-import').onclick = async () => {
+  setCmd('import notatek…');
+  const r = await hx.notes.importNotes();
+  if (r?.canceled) return;
+  if (r?.error) { setCmd('import: ' + r.error); alert(r.error); return; }
+  setCmd(`import ${r.kind}: ${r.notes} notatek, ${r.files} załączników, ${r.links} linków → ${r.folder}/`);
+  notesCollapsed.delete(r.folder); store.set('notesCollapsed', JSON.stringify([...notesCollapsed]));
+  await loadNotes();
+  alert(`Zaimportowano z ${r.kind}:\n• ${r.notes} notatek\n• ${r.files} załączników (obrazki itp.)\n• ${r.links} przekonwertowanych linków\n\nFolder: ${r.folder}`);
+};
 
 async function loadNotes() {
   notes = await hx.notes.list();

@@ -1,7 +1,7 @@
 {
   "name": "h3xde5k",
   "productName": "H3XDE5K",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "H3XDE5K // niezbędnik — notatki Markdown, pogoda, RSS, IP, speedtest i skróty do programów",
   "main": "src/main.js",
   "author": "H3XDE5K",

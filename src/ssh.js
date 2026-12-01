@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const netm = require('net');
+const { execFile } = require('child_process');
 
 module.exports = function setupSsh({ getWin, send, userDir }) {
   const SESSIONS_FILE = path.join(userDir, 'ssh-sessions.json');
@@ -26,7 +28,7 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
     return {
       id: String(s.id || 's' + Date.now() + Math.random().toString(36).slice(2, 6)),
       name: String(s.name || s.host || 'sesja').slice(0, 60),
-      folder: String(s.folder || '').slice(0, 40),
+      folder: String(s.folder || '').slice(0, 80),
       host: String(s.host || '').trim(),
       port: Math.max(1, Math.min(65535, parseInt(s.port, 10) || 22)),
       username: String(s.username || '').trim(),
@@ -34,7 +36,14 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
       keyPath: String(s.keyPath || '').trim(),
       color: /^#[0-9a-f]{6}$/i.test(s.color || '') ? s.color : '',
       startup: String(s.startup || '').slice(0, 500),
-      keepalive: s.keepalive !== false
+      keepalive: s.keepalive !== false,
+      tunnels: (Array.isArray(s.tunnels) ? s.tunnels : []).slice(0, 20).map((t) => ({
+        type: ['L', 'R', 'D'].includes(t.type) ? t.type : 'L',
+        bindHost: String(t.bindHost || '127.0.0.1').trim() || '127.0.0.1',
+        bindPort: Math.max(1, Math.min(65535, parseInt(t.bindPort, 10) || 0)),
+        destHost: String(t.destHost || '').trim(),
+        destPort: Math.max(0, Math.min(65535, parseInt(t.destPort, 10) || 0))
+      })).filter((t) => t.bindPort && (t.type === 'D' || (t.destHost && t.destPort)))
     };
   }
 
@@ -122,6 +131,10 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
     } else if (s.auth === 'key') {
       if (!s.keyPath) return Promise.resolve({ error: 'Nie wskazano pliku klucza' });
       try { cfg.privateKey = fs.readFileSync(s.keyPath); } catch (e) { return Promise.resolve({ error: 'Nie można odczytać klucza: ' + e.message }); }
+      const head = cfg.privateKey.subarray(0, 60).toString('latin1');
+      if (/^PuTTY-User-Key-File-3/.test(head) || (/^PuTTY-User-Key-File-2/.test(head) && !/ssh-(rsa|dss)/.test(head))) {
+        return Promise.resolve({ error: 'Ten klucz PuTTY (.ppk) nie jest obsługiwany. Otwórz go w PuTTYgen → Conversions → Export OpenSSH key i wskaż wyeksportowany plik w sesji.' });
+      }
       const pass = opts.passphrase ?? getSecret(s.id, 'passphrase');
       if (pass) cfg.passphrase = pass;
     } else {
@@ -151,7 +164,8 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
           if (opts.remember && s.auth === 'key' && opts.passphrase) setSecret(s.id, 'passphrase', opts.passphrase);
           stream.on('data', (d) => send('ssh:data', { connId, data: d }));
           stream.stderr?.on('data', (d) => send('ssh:data', { connId, data: d }));
-          stream.on('close', () => { conns.delete(connId); client.end(); status('closed', 'sesja zakończona'); });
+          stream.on('close', () => { stopTunnels(connId); conns.delete(connId); client.end(); status('closed', 'sesja zakończona'); });
+          startTunnels(connId, client, s);
           if (s.startup) stream.write(s.startup.replace(/\r?\n/g, '\r') + '\r');
           status('ready', `${cfg.username}@${s.host}:${s.port}`);
           done({ connId, fingerprint: known[`${s.host}:${s.port}`]?.fp || '' });
@@ -170,7 +184,7 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
         if (/host denied|verification failed/i.test(msg)) return done({ error: 'Połączenie przerwane: klucz serwera nie został zaakceptowany' });
         done({ error: msg });
       });
-      client.on('close', () => { if (conns.has(connId)) { conns.delete(connId); status('closed', 'połączenie zamknięte'); } done({ error: 'Połączenie zamknięte' }); });
+      client.on('close', () => { stopTunnels(connId); if (conns.has(connId)) { conns.delete(connId); status('closed', 'połączenie zamknięte'); } done({ error: 'Połączenie zamknięte' }); });
 
       try { client.connect(cfg); } catch (e) { done({ error: String(e.message || e) }); }
     });
@@ -487,6 +501,194 @@ module.exports = function setupSsh({ getWin, send, userDir }) {
     return out;
   }
   ipcMain.handle('ssh:stats', async (_e, connId) => { try { return await serverStats(connId); } catch (e) { return { error: String(e.message || e) }; } });
+
+  // ================================================================ tunnels (-L local, -R remote, -D SOCKS5)
+  const tunnels = new Map(); // connId -> [{ spec, server?, state, error, active }]
+  const tunSpec = (t) => (t.type === 'D' ? `D ${t.bindHost}:${t.bindPort} (SOCKS5)` : t.type === 'L' ? `L ${t.bindHost}:${t.bindPort} → ${t.destHost}:${t.destPort}` : `R serwer:${t.bindPort} → ${t.destHost}:${t.destPort}`);
+  const emitTunnels = (connId) => send('ssh:tunnels', { connId, list: (tunnels.get(connId) || []).map(({ spec, state, error, active, type }) => ({ spec, state, error, active, type })) });
+  function pipeBoth(a, b, entry, connId) {
+    entry.active++; emitTunnels(connId);
+    let done = false;
+    const end = () => { if (done) return; done = true; entry.active = Math.max(0, entry.active - 1); emitTunnels(connId); a.destroy?.(); b.destroy?.(); };
+    a.on('error', end); b.on('error', end); a.on('close', end); b.on('close', end);
+    a.pipe(b); b.pipe(a);
+  }
+  function socksHandshake(sock, client, entry, connId) {
+    let buf = Buffer.alloc(0); let stage = 0;
+    const fail = (code) => { try { sock.end(Buffer.from([5, code, 0, 1, 0, 0, 0, 0, 0, 0])); } catch { /* ignore */ } };
+    const onData = (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      if (stage === 0) {
+        if (buf.length < 2) return;
+        if (buf[0] !== 5) return sock.destroy();
+        const n = buf[1]; if (buf.length < 2 + n) return;
+        buf = buf.subarray(2 + n); stage = 1;
+        sock.write(Buffer.from([5, 0])); // no authentication
+      }
+      if (stage === 1) {
+        if (buf.length < 5) return;
+        if (buf[0] !== 5 || buf[1] !== 1) { sock.removeListener('data', onData); return fail(7); } // CONNECT only
+        let host; let off;
+        if (buf[3] === 1) { if (buf.length < 10) return; host = [...buf.subarray(4, 8)].join('.'); off = 8; }
+        else if (buf[3] === 3) { const l = buf[4]; if (buf.length < 7 + l) return; host = buf.subarray(5, 5 + l).toString(); off = 5 + l; }
+        else if (buf[3] === 4) { if (buf.length < 22) return; host = buf.subarray(4, 20).toString('hex').match(/.{4}/g).join(':'); off = 20; }
+        else { sock.removeListener('data', onData); return fail(8); }
+        const port = buf.readUInt16BE(off);
+        const rest = buf.subarray(off + 2);
+        sock.removeListener('data', onData); sock.pause();
+        client.forwardOut(sock.remoteAddress || '127.0.0.1', sock.remotePort || 0, host, port, (err, stream) => {
+          if (err) return fail(5);
+          sock.write(Buffer.from([5, 0, 0, 1, 0, 0, 0, 0, 0, 0]));
+          if (rest.length) stream.write(rest);
+          pipeBoth(sock, stream, entry, connId);
+          sock.resume();
+        });
+      }
+    };
+    sock.on('data', onData);
+    sock.on('error', () => {});
+  }
+  function startTunnels(connId, client, s) {
+    const list = [];
+    tunnels.set(connId, list);
+    for (const t of s.tunnels || []) {
+      const entry = { ...t, spec: tunSpec(t), state: 'starting', error: null, active: 0 };
+      list.push(entry);
+      if (t.type === 'R') {
+        client.forwardIn(t.bindHost === '127.0.0.1' ? 'localhost' : t.bindHost, t.bindPort, (err) => {
+          entry.state = err ? 'error' : 'ok'; entry.error = err ? err.message : null; emitTunnels(connId);
+        });
+        continue;
+      }
+      const server = netm.createServer((sock) => {
+        if (t.type === 'D') return socksHandshake(sock, client, entry, connId);
+        sock.pause();
+        client.forwardOut(sock.remoteAddress || '127.0.0.1', sock.remotePort || 0, t.destHost, t.destPort, (err, stream) => {
+          if (err) { sock.destroy(); entry.error = err.message; emitTunnels(connId); return; }
+          pipeBoth(sock, stream, entry, connId); sock.resume();
+        });
+      });
+      entry.server = server;
+      server.on('error', (e) => { entry.state = 'error'; entry.error = e.code === 'EADDRINUSE' ? `port ${t.bindPort} jest zajęty` : e.message; emitTunnels(connId); });
+      server.listen(t.bindPort, t.bindHost, () => { entry.state = 'ok'; emitTunnels(connId); });
+    }
+    if (list.some((t) => t.type === 'R')) {
+      client.on('tcp connection', (info, accept, reject) => {
+        const entry = list.find((x) => x.type === 'R' && x.bindPort === info.destPort);
+        if (!entry) return reject();
+        const stream = accept();
+        const sock = netm.connect(entry.destPort, entry.destHost);
+        pipeBoth(sock, stream, entry, connId);
+      });
+    }
+    emitTunnels(connId);
+  }
+  function stopTunnels(connId) {
+    for (const e of tunnels.get(connId) || []) { try { e.server?.close(); } catch { /* ignore */ } }
+    tunnels.delete(connId);
+  }
+  ipcMain.handle('ssh:tunnels', (_e, connId) => (tunnels.get(connId) || []).map(({ spec, state, error, active, type }) => ({ spec, state, error, active, type })));
+
+  // ================================================================ import sessions: PuTTY + MobaXterm
+  function regQuery(key) {
+    return new Promise((resolve) => {
+      if (process.platform !== 'win32') return resolve('');
+      execFile('reg', ['query', key, '/s'], { windowsHide: true, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }, (err, out) => resolve(err ? '' : out));
+    });
+  }
+  // reg query output and .reg exports -> [{ key, values: {name: value} }]
+  function parseRegistry(text) {
+    const out = []; let cur = null;
+    for (const raw of text.replace(/\0/g, '').split(/\r?\n/)) {
+      const line = raw.replace(/\s+$/, '');
+      if (!line.trim()) continue;
+      let m = line.match(/^\[?(HKEY_[^\]]+)\]?$/);
+      if (m) { cur = { key: m[1], values: {} }; out.push(cur); continue; }
+      if (!cur) continue;
+      m = line.match(/^\s+(.+?)\s{2,}(REG_\w+)\s{2,}(.*)$/) || line.match(/^\s+(.+?)\s{2,}(REG_\w+)$/);
+      if (m) { cur.values[m[1]] = m[2] === 'REG_DWORD' ? parseInt(m[3], 16) : (m[3] || ''); continue; }
+      m = line.match(/^"(.+?)"=(?:"((?:[^"\\]|\\.)*)"|dword:([0-9a-f]{8}))$/i);
+      if (m) cur.values[m[1]] = m[3] != null ? parseInt(m[3], 16) : m[2].replace(/\\\\/g, '\\').replace(/\\"/g, '"');
+    }
+    return out;
+  }
+  function fromPutty(text) {
+    const res = [];
+    for (const k of parseRegistry(text)) {
+      const m = k.key.match(/\\Sessions\\([^\\]+)$/i); if (!m) continue;
+      const name = decodeURIComponent(m[1]);
+      const v = k.values;
+      if (/^default settings$/i.test(name) || (v.Protocol && v.Protocol !== 'ssh') || !v.HostName) continue;
+      let host = String(v.HostName); let user = String(v.UserName || '');
+      if (host.includes('@')) { [user, host] = [host.slice(0, host.lastIndexOf('@')), host.slice(host.lastIndexOf('@') + 1)]; }
+      const key = String(v.PublicKeyFile || '').trim();
+      res.push({ name, folder: 'PuTTY', host, port: Number(v.PortNumber) || 22, username: user, auth: key ? 'key' : 'password', keyPath: key });
+    }
+    return res;
+  }
+  function fromMoba(text) {
+    // ini: [Bookmarks_N] SubRep=Folder\\Sub ; name=#109#0%host%port%user%...  (109 = SSH)
+    const res = []; let folder = '';
+    const lines = text.split(/\r?\n/);
+    for (const line of lines) {
+      if (/^\[/.test(line)) { folder = ''; continue; }
+      const kv = line.match(/^\s*([^=]+?)\s*=(.*)$/); if (!kv) continue;
+      const [, k, val] = kv;
+      if (k === 'SubRep') { folder = val.trim().replace(/\\/g, '/'); continue; }
+      if (!val.startsWith('#109#')) continue;
+      const f = val.split('#')[2]?.split('%') || [];
+      const host = (f[1] || '').trim(); if (!host) continue;
+      const keyField = f.find((x) => /\.(ppk|pem|key)$|[\\/]id_(rsa|ed25519|ecdsa|dsa)$/i.test(x || '')) || '';
+      const keyPath = keyField.replace(/_ProfileDir_/i, os.homedir()).replace(/_CurrentDrive_/i, 'C:');
+      res.push({ name: k.trim(), folder: 'MobaXterm' + (folder ? '/' + folder : ''), host, port: Number(f[2]) || 22, username: (f[3] || '').trim(), auth: keyPath ? 'key' : 'password', keyPath });
+    }
+    return res;
+  }
+  // a reg query of MobaXterm's registry keys, turned into ini text
+  function regToIni(text) {
+    return parseRegistry(text).map((k) => `[${k.key.split('\\').pop()}]\n` + Object.entries(k.values).map(([n, v]) => `${n}=${v}`).join('\n')).join('\n');
+  }
+  function readText(file) {
+    const buf = fs.readFileSync(file);
+    if (buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le');
+    const t = buf.toString('utf8');
+    return t.includes('\uFFFD') ? buf.toString('latin1') : t;
+  }
+  async function findSessions(kind, file) {
+    if (kind === 'putty') return fromPutty(await regQuery('HKCU\\Software\\SimonTatham\\PuTTY\\Sessions'));
+    if (kind === 'moba') {
+      const cands = [path.join(process.env.APPDATA || '', 'MobaXterm', 'MobaXterm.ini'), path.join(os.homedir(), 'Documents', 'MobaXterm', 'MobaXterm.ini'), path.join(os.homedir(), 'MobaXterm', 'MobaXterm.ini')];
+      let found = [];
+      for (const c of cands) { try { if (fs.existsSync(c)) found = found.concat(fromMoba(readText(c))); } catch { /* ignore */ } }
+      if (!found.length) found = fromMoba(regToIni(await regQuery('HKCU\\Software\\Mobatek\\MobaXterm')));
+      return found;
+    }
+    const text = readText(file);
+    if (/SimonTatham\\PuTTY/i.test(text)) return fromPutty(text);
+    return fromMoba(text);
+  }
+  async function importSessions(kind) {
+    let file = null;
+    if (kind === 'file') {
+      const r = await dialog.showOpenDialog(getWin(), {
+        title: 'Plik z sesjami: MobaXterm.ini, eksport .mxtsessions albo eksport PuTTY .reg',
+        properties: ['openFile'], filters: [{ name: 'Sesje', extensions: ['ini', 'mxtsessions', 'reg', 'txt'] }, { name: 'Wszystkie', extensions: ['*'] }]
+      });
+      if (r.canceled) return { canceled: true };
+      file = r.filePaths[0];
+    }
+    const found = await findSessions(kind, file);
+    let added = 0; let skipped = 0;
+    for (const f of found) {
+      const dup = sessions.some((x) => x.host.toLowerCase() === f.host.toLowerCase() && x.port === f.port && x.username === f.username);
+      if (dup) { skipped++; continue; }
+      sessions.push(cleanSession(f)); added++;
+    }
+    if (added) saveSessions();
+    return { found: found.length, added, skipped, source: kind === 'putty' ? 'PuTTY' : kind === 'moba' ? 'MobaXterm' : path.basename(file) };
+  }
+  ipcMain.handle('ssh:import', async (_e, kind) => { try { return await importSessions(kind); } catch (e) { return { error: String(e.message || e) }; } });
+  module.exports._parsers = { fromPutty, fromMoba, parseRegistry, regToIni };
 
   return {
     sessionName: (id) => sessions.find((x) => x.id === id)?.name || null,
