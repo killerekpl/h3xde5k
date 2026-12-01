@@ -145,9 +145,9 @@ function quakeShow() {
   if (win.isMinimized()) win.restore();
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setBounds({ x: wa.x, y: wa.y - h, width: wa.width, height: h });
-  win.show(); win.focus();
+  win.show(); win.moveTop(); win.focus(); win.webContents.focus();
   send('quake:state', true);
-  animateY(wa.y - h, wa.y);
+  animateY(wa.y - h, wa.y, () => { win.focus(); win.webContents.focus(); });
 }
 function quakeHide() {
   const b = win.getBounds();
@@ -162,9 +162,9 @@ function quakeHide() {
   });
 }
 function quakeToggle() {
-  if (!win) return;
-  if (quake.active && win.isVisible() && win.isFocused()) quakeHide();
-  else if (quake.active && win.isVisible()) win.focus();
+  if (!win || quake.anim) return; // ignore presses while sliding
+  // visible drop-down -> hide it, whether or not Windows gave it focus
+  if (quake.active && win.isVisible() && !win.isMinimized()) quakeHide();
   else quakeShow();
 }
 function registerQuake() {
@@ -208,6 +208,7 @@ function rebuildTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Pokaż H3XDE5K', click: showWindow },
+    { label: 'Wysuń / schowaj (Quake)', click: () => quakeToggle() },
     { type: 'separator' },
     { label: 'Odśwież RSS', click: () => refreshRss(true) },
     { label: 'Uruchom speedtest', click: () => { showWindow(); send('speed:trigger'); } },
@@ -661,6 +662,7 @@ ipcMain.handle('launcher:reorder', (_e, ids) => {
   if (next.length !== list.length) return false;
   settings.launchers = next; saveSettings(); return true;
 });
+ipcMain.handle('quake:toggle', () => { quakeToggle(); return true; });
 ipcMain.handle('zoom:set', (_e, z) => setZoom(Number(z) || 1));
 
 // ---------------------------------------------------------------- lifecycle
